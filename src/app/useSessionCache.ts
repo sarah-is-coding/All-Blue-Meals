@@ -6,6 +6,7 @@ import {
   clearMealPlannerViewState,
   getPlannerStartWeek,
 } from "../features/meal-plans/utils/mealPlannerViewState";
+import { clearGroceryViewState } from "../features/grocery/utils/groceryViewState";
 
 /**
  * Ties cached data to the signed-in user:
@@ -13,8 +14,9 @@ import {
  *   preferences (tiny, and needed to know which day weeks start on), then
  *   prefetch the week the planner will open on, then the weeks either side,
  *   in the background. Nothing waits on the weeks; the planner just opens instantly.
- * - When the user signs out or changes, clear the whole cache and the planner's
- *   remembered week, so nothing from one account carries over to the next.
+ * - When the user signs out or changes, clear the whole cache, the planner's
+ *   remembered week, and the grocery list kept on this device, so nothing
+ *   from one account carries over to the next.
  */
 export function useSessionCache(userId: string | null, client: QueryClient): void {
   const previousUserId = useRef<string | null>(null);
@@ -26,6 +28,7 @@ export function useSessionCache(userId: string | null, client: QueryClient): voi
     if (previous !== null && previous !== userId) {
       client.clear();
       clearMealPlannerViewState();
+      clearGroceryViewState();
     }
     if (userId !== null && userId !== previous) {
       void (async () => {

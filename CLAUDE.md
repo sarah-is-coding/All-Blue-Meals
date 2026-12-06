@@ -277,8 +277,8 @@ component → features/<feature>/queries.ts → features/<feature>/api.ts → Su
 - `src/app/useSessionCache.ts` prefetches in the background when a user
   signs in: their preferences first (they say which day weeks start on),
   then the week the planner will open on (`getPlannerStartWeek(weekStartsOn)`),
-  then the weeks either side. On sign-out it clears the whole cache and the
-  planner's remembered week
+  then the weeks either side. On sign-out it clears the whole cache, the
+  planner's remembered week, and the grocery list kept on the device
 - Actions write to the cache only after the database confirms the change,
   and cancel in-flight requests first so a stale response can't overwrite
   the update (see `settleInFlightRequests` in `meal-plans/queries.ts`)

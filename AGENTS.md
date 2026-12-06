@@ -227,7 +227,7 @@ Automated testing rules (required tests per change type, mocking conventions, `n
 **Scope:** grocery list generation  
 - Simple, explainable merge rules  
 - Editable, mobile-fast lists  
-- Ticks are local to the open list (not saved), so check/uncheck is instant with no server round trip  
+- Ticks and the built list are kept on the device (localStorage, per user, cleared on sign-out), never on the server, so check/uncheck is instant with no server round trip, and leaving the page or closing the browser in the store keeps the list as it was. Building again reads the meals fresh and starts with no ticks  
 
 **Merge rules**
 - One line per catalog ingredient (`ingredient_id`); units are normalized first (`normalizeUnit`: "cups" = "cup")  

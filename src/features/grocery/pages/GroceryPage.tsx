@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import PlanBrowser, { type PlanBrowserTab } from "../../meal-plans/components/PlanBrowser";
 import SavedPlanList from "../../meal-plans/components/SavedPlanList";
@@ -7,6 +7,8 @@ import GroceryCalendarTab from "../components/GroceryCalendarTab";
 import GroceryListCard from "../components/GroceryListCard";
 import { useGroceryList } from "../queries";
 import type { GrocerySource } from "../types";
+import { loadGroceryPicker, saveGroceryPicker } from "../utils/groceryViewState";
+import { useCurrentUserId } from "../../../lib/auth/sessionContext";
 import { usePlanningPeriod } from "../../../lib/preferences/usePlanningPeriod";
 import { formatDateRange, toIsoDate } from "../../../lib/utils/dates";
 import type { SavedMealPlan } from "../../meal-plans/types";
@@ -19,14 +21,23 @@ export default function GroceryPage() {
   // The Calendar tab uses the picked dates; the Saved plans tab uses the
   // picked plan (none until one is chosen). Each tab keeps its own choice.
   // Coming back from managing saved plans reopens the Saved plans tab.
+  // Otherwise the page opens as it was left on this device (see
+  // utils/groceryViewState.ts), or on the planning period (the user's
+  // cadence) that today is in.
   const location = useLocation();
+  const userId = useCurrentUserId();
+  const [savedPicker] = useState(() => (userId ? loadGroceryPicker(userId) : null));
   const [activeTab, setActiveTab] = useState<PlanBrowserTab>(() =>
-    opensSavedPlansTab(location.state) ? "saved" : "calendar"
+    opensSavedPlansTab(location.state) ? "saved" : (savedPicker?.tab ?? "calendar")
   );
-  // Starts on the planning period (the user's cadence) that today is in.
   const period = usePlanningPeriod();
-  const [range, setRange] = useState(() => period.around(toIsoDate(new Date())));
-  const [selectedPlan, setSelectedPlan] = useState<SavedMealPlan | null>(null);
+  const [range, setRange] = useState(() => savedPicker?.range ?? period.around(toIsoDate(new Date())));
+  const [selectedPlan, setSelectedPlan] = useState<SavedMealPlan | null>(savedPicker?.selectedPlan ?? null);
+
+  // Keep the picker on this device (localStorage, outside React).
+  useEffect(() => {
+    if (userId) saveGroceryPicker(userId, { tab: activeTab, range, selectedPlan });
+  }, [userId, activeTab, range, selectedPlan]);
   const source: GrocerySource | null =
     activeTab === "calendar"
       ? { kind: "range", ...range }
@@ -41,8 +52,8 @@ export default function GroceryPage() {
         : null;
 
   // ── The built list ────────────────────────────────────────────────────────
-  // Building clears the old list first, so each new list's card starts
-  // fresh (no ticks carried over).
+  // Building clears the old list first, so each new list starts fresh (no
+  // ticks carried over). The list and its ticks are kept on this device.
   const grocery = useGroceryList();
 
   // A list belongs to the source it was built from, so changing the source
@@ -124,11 +135,12 @@ export default function GroceryPage() {
 
         {grocery.items && grocery.source && (
           <div className="grocery-list-area">
-            {/* Keyed by build, so each new list starts with nothing ticked. */}
             <GroceryListCard
-              key={grocery.builtAt}
               items={grocery.items}
               sourceLabel={sourceLabel(grocery.source)}
+              builtAt={grocery.builtAt}
+              checked={grocery.checked}
+              onToggle={grocery.toggle}
             />
           </div>
         )}

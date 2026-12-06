@@ -4,6 +4,7 @@ import { mealPlanKeys } from "../../features/meal-plans/queries";
 import { recipeKeys } from "../../features/recipes/queries";
 import { createDateFromIso, getWeekStartIso, shiftWeekStartIso } from "../../lib/utils/dates";
 import { saveMealPlannerViewState } from "../../features/meal-plans/utils/mealPlannerViewState";
+import { loadGroceryList, saveGroceryList } from "../../features/grocery/utils/groceryViewState";
 import { createTestQueryClient } from "../utils/renderWithProviders";
 
 vi.mock("../../features/meal-plans/api", () => ({
@@ -113,6 +114,23 @@ describe("useSessionCache", () => {
     // The planner's remembered week is cleared too, so the next person to sign
     // in on this tab starts on the current week.
     expect(window.sessionStorage.getItem("planmymeals:meal-plans:view-state")).toBeNull();
+  });
+
+  it("forgets the grocery list kept on this device when the user signs out", () => {
+    const client = createTestQueryClient();
+    const { rerender } = renderHook(({ userId }) => useSessionCache(userId, client), {
+      initialProps: { userId: "user-1" as string | null },
+    });
+    saveGroceryList("user-1", {
+      source: { kind: "range", startIso: "2026-11-22", endIso: "2026-11-28" },
+      items: [],
+      builtAt: 1,
+      checked: [],
+    });
+
+    rerender({ userId: null });
+
+    expect(loadGroceryList("user-1")).toBeNull();
   });
 
   it("clears the previous user's data when a different user signs in", async () => {

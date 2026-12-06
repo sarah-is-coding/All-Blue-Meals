@@ -1,5 +1,5 @@
 import { act, waitFor } from "@testing-library/react";
-import { renderHookWithProviders } from "../../utils/renderWithProviders";
+import { renderHookWithProviders, TEST_USER_ID } from "../../utils/renderWithProviders";
 import { useGroceryList } from "../../../features/grocery/queries";
 import type { GroceryItemDraft, GrocerySource } from "../../../features/grocery/types";
 
@@ -9,6 +9,7 @@ vi.mock("../../../features/grocery/api", () => ({
 }));
 
 import { buildGroceryItemsForRange, buildGroceryItemsForSavedPlan } from "../../../features/grocery/api";
+import { loadGroceryList, saveGroceryList } from "../../../features/grocery/utils/groceryViewState";
 
 const item = (ingredientName: string): GroceryItemDraft => ({
   ingredientName,
@@ -96,5 +97,67 @@ describe("useGroceryList", () => {
 
     await waitFor(() => expect(result.current.error).toBe("Couldn't load your meals."));
     expect(result.current.items).toBeNull();
+  });
+});
+
+describe("useGroceryList — kept on this device", () => {
+  const savedWeek = (checked: number[] = [1]) =>
+    saveGroceryList(TEST_USER_ID, { source: WEEK, items: [item("onion"), item("garlic")], builtAt: 1000, checked });
+
+  it("shows the list left on this device, with its ticks, without building it again", () => {
+    savedWeek();
+    const { result } = renderHookWithProviders(() => useGroceryList());
+
+    expect(result.current.source).toEqual(WEEK);
+    expect(result.current.items).toEqual([item("onion"), item("garlic")]);
+    expect(result.current.builtAt).toBe(1000);
+    expect([...result.current.checked]).toEqual([1]);
+    expect(result.current.building).toBe(false);
+    expect(buildGroceryItemsForRange).not.toHaveBeenCalled();
+  });
+
+  it("keeps a built list and its ticks on this device", async () => {
+    const { result } = renderHookWithProviders(() => useGroceryList());
+    act(() => result.current.build(WEEK));
+    await waitFor(() => expect(result.current.items).toEqual([item("onion")]));
+
+    act(() => result.current.toggle(0, true));
+
+    expect([...result.current.checked]).toEqual([0]);
+    expect(loadGroceryList(TEST_USER_ID)).toEqual({
+      source: WEEK,
+      items: [item("onion")],
+      builtAt: result.current.builtAt,
+      checked: [0],
+    });
+  });
+
+  it("building the kept list's dates again reads the meals fresh and starts with no ticks", async () => {
+    savedWeek();
+    vi.mocked(buildGroceryItemsForRange).mockResolvedValue([item("leek")]);
+    const { result } = renderHookWithProviders(() => useGroceryList());
+
+    act(() => result.current.build({ ...WEEK }));
+
+    await waitFor(() => expect(result.current.items).toEqual([item("leek")]));
+    expect(result.current.checked.size).toBe(0);
+    expect(loadGroceryList(TEST_USER_ID)?.items).toEqual([item("leek")]);
+  });
+
+  it("forgets the kept list when the list is cleared", () => {
+    savedWeek();
+    const { result } = renderHookWithProviders(() => useGroceryList());
+
+    act(() => result.current.clear());
+
+    expect(result.current.items).toBeNull();
+    expect(loadGroceryList(TEST_USER_ID)).toBeNull();
+  });
+
+  it("ignores a list kept for a different user", () => {
+    saveGroceryList("someone-else", { source: WEEK, items: [item("onion")], builtAt: 1000, checked: [] });
+    const { result } = renderHookWithProviders(() => useGroceryList());
+
+    expect(result.current).toMatchObject({ source: null, items: null });
   });
 });

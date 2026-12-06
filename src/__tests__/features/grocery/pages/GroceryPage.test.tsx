@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import GroceryPage from "../../../../features/grocery/pages/GroceryPage";
@@ -213,6 +213,61 @@ describe("GroceryPage — ticking items", () => {
     await build(user);
     expect(await screen.findByText("0/2 checked", undefined, T)).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /ground beef/ })).not.toBeChecked();
+  });
+});
+
+describe("GroceryPage — leaving and coming back", () => {
+  // Each render is a fresh cache, like reloading the page or reopening the
+  // browser: the list comes from what was kept on this device.
+  it("shows the same list with the same ticks, without building it again", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-05-28" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-06-08" } });
+    await build(user);
+    await user.click(await screen.findByRole("checkbox", { name: /ground beef/ }, T));
+    cleanup();
+
+    renderPage();
+
+    expect(screen.getByRole("heading", { name: "Grocery List · May 28, 2026 – Jun 8, 2026" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /ground beef/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /tortillas/ })).not.toBeChecked();
+    expect(screen.getByText("1/2 checked")).toBeInTheDocument();
+    expect(screen.getByLabelText("From")).toHaveValue("2026-05-28");
+    expect(screen.getByLabelText("To")).toHaveValue("2026-06-08");
+    expect(buildGroceryItemsForRange).toHaveBeenCalledTimes(1);
+  });
+
+  it("reopens the Saved plans tab with the plan picked and its list", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("tab", { name: "Saved plans" }));
+    await user.click(await screen.findByRole("button", { name: /^Lean week/ }, T));
+    await build(user);
+    await screen.findByText("lettuce", undefined, T);
+    cleanup();
+
+    renderPage();
+
+    expect(screen.getByRole("tab", { name: "Saved plans" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("button", { name: /^Lean week/ }, T)).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { name: "Grocery List · Lean week" })).toBeInTheDocument();
+    expect(buildGroceryItemsForSavedPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't bring back a list whose dates were changed before leaving", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await build(user);
+    await screen.findByText("tortillas", undefined, T);
+    await user.click(screen.getByRole("button", { name: "Move dates forward a week" }));
+    cleanup();
+
+    renderPage();
+
+    expect(screen.getByLabelText("From")).toHaveValue(NEXT_WEEK);
+    expect(screen.queryByText("tortillas")).not.toBeInTheDocument();
   });
 });
 
