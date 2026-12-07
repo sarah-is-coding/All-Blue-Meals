@@ -9,8 +9,6 @@ const ITEMS: GroceryItemDraft[] = [
   { ingredientName: "ground beef", quantity: "1", unit: "lb", category: "meat_seafood", substitutes: [] },
 ];
 
-const BUILT_AT = new Date(2026, 11, 6, 15, 12).getTime();
-
 function renderCard({
   items = ITEMS,
   checked = new Set<number>(),
@@ -20,7 +18,6 @@ function renderCard({
     <GroceryListCard
       items={items}
       sourceLabel="May 24, 2026 – May 30, 2026"
-      builtAt={BUILT_AT}
       checked={checked}
       onToggle={onToggle}
     />
@@ -28,10 +25,9 @@ function renderCard({
 }
 
 describe("GroceryListCard", () => {
-  it("titles the list by its source and shows when it was built and the checked count", () => {
+  it("titles the list by its source and shows the checked count", () => {
     renderCard();
     expect(screen.getByRole("heading", { name: "Grocery List · May 24, 2026 – May 30, 2026" })).toBeInTheDocument();
-    expect(screen.getByText(/^Built Dec 6/)).toBeInTheDocument();
     expect(screen.getByText("0/2 checked")).toBeInTheDocument();
   });
 

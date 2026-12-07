@@ -138,7 +138,6 @@ export default function GroceryPage() {
             <GroceryListCard
               items={grocery.items}
               sourceLabel={sourceLabel(grocery.source)}
-              builtAt={grocery.builtAt}
               checked={grocery.checked}
               onToggle={grocery.toggle}
             />

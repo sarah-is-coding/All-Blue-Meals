@@ -69,7 +69,6 @@
   font-size: 1.05rem;
 }
 
-.grocery-list__built,
 .grocery-list__count {
   font-size: 0.8rem;
   color: var(--color-muted-soft);
