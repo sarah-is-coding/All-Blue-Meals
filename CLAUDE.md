@@ -294,7 +294,9 @@ component → features/<feature>/queries.ts → features/<feature>/api.ts → Su
   previews); `recipes/queries.ts` (list pages, recipe detail, notes, AI
   import/generate); `ingredients/queries.ts` (search, create, categories,
   "is it new?" matches); `preferences/queries.ts`; `auth/queries.ts`
-  (sign in/up/out, password reset); `grocery/queries.ts` (building a list).
+  (sign in/up/out, password reset); `grocery/queries.ts` (building a list);
+  `kroger/queries.ts` (finding Kroger stores). Saving the Kroger store and
+  pickup/delivery is in `preferences/queries.ts`, since they're preferences.
   Recipe changes also refresh planner weeks, since the planner shows recipe
   titles/servings
 
@@ -340,9 +342,10 @@ copying plans always agree:
 
 Features may only import from the features listed for them in
 `featureDependencies` in `eslint.config.js`. Today that is
-`recipes → ingredients, meal-plans` and
-`grocery → ingredients, meal-plans`; `auth`, `ingredients`, `meal-plans`,
-and `preferences` import no other feature. `src/lib` and `src/components`
+`recipes → ingredients, meal-plans`,
+`grocery → ingredients, meal-plans`, and `preferences → kroger` (the
+store picker on the Preferences page); `auth`, `ingredients`, `meal-plans`,
+and `kroger` import no other feature. `src/lib` and `src/components`
 must not import from features or `src/app`.
 
 If two features need the same generic helper (dates, quantities, …),

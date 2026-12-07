@@ -1,6 +1,13 @@
 # Kroger integration plan
 
-Status: **Planned** (2026-12-06). Nothing here is implemented yet.
+Status: **In progress.** K1 (store picker) is built; see Progress.
+
+## Progress
+
+| Step | Status |
+|---|---|
+| Before K1 | Done 2026-12-06: Public app registered (Production), both P10 redirect URIs accepted (including `http://localhost`), three secrets set. No call limits or terms on ads, branding, or caching were seen on the app page; still unchecked |
+| K1: store picker | Done on `feature/kroger`. Migration applied to production and `kroger` function deployed 2026-12-06; advisors unchanged (no new items) |
 
 ## Summary
 
@@ -140,8 +147,11 @@ And in AGENTS.md → Table ownership patterns, a new bullet:
   page can show "Kroger · Main St" without a call), and
   `kroger_fulfillment text not null default 'pickup' check (… in ('pickup',
   'delivery'))`. Existing owner policies already cover them.
-  Read through a new `useKrogerStore()` hook in `src/lib/preferences`, as
-  CLAUDE.md requires for a new kind of preference.
+  Part of `UserPreferences` (`kroger: { store, fulfillment }`). The
+  Preferences page reads and saves them through the preferences feature.
+  Other features read them through a `useKrogerSettings()` hook in
+  `src/lib/preferences`, as CLAUDE.md requires for a new kind of preference;
+  it's added in K3, with its first user (the grocery page).
 - **Remembered picks (P4):** new table `kroger_product_picks`, one row per
   user and ingredient: `user_id`, `ingredient_id` (primary key together,
   which also indexes `user_id`), `product_id`, `upc`, `description`
@@ -215,10 +225,10 @@ plan: **S** under a day, **M** one to two days, **L** a few days.
    credentials, cached), `locations` action (by zip, 5-digit check, top 10).
    Friendly errors; log status codes only.
 3. Migration: the D2 `profiles` columns. `npm run db:types`.
-4. `useKrogerStore()` in `src/lib/preferences` (store id, name, fulfillment,
-   `isSetUp`).
+4. `UserPreferences.kroger` (store and fulfillment), saved by
+   `saveKrogerSettings` / `useSaveKrogerSettings` in the preferences feature.
 5. Preferences page: a "Kroger" section (`id="kroger"`): zip search, pick a
-   store, pickup/delivery, remove store.
+   store, pickup/delivery, remove store. Each change saves straight away.
 6. Tests: function modules (validation, location mapping) under Vitest like
    `import-recipes`; `kroger/api.ts` and `queries.ts`; the settings section
    (search → pick → saved; remove).
@@ -280,9 +290,11 @@ plan: **S** under a day, **M** one to two days, **L** a few days.
    delete the row and return `not_connected`.
 2. App: **Add N items to Kroger cart** button, counting unticked matched
    items (P7), disabled with "Nothing to send" when it's zero. If not
-   connected, save the list, picks, and ticks in `sessionStorage`, connect,
-   and restore them on return. On success: "Added N items to your Kroger
-   cart" with a link to the Kroger cart.
+   connected, connect first. The grocery list and its ticks are already
+   kept on the device (`grocery/utils/groceryViewState.ts`), so they're
+   still there on return; keep the sync's product picks with them. On
+   success: "Added N items to your Kroger cart" with a link to the Kroger
+   cart.
 3. Tests: only unticked items are sent; the not-connected path restores the
    list and ticks; error messages.
 4. Manual: send a real list in production; check the cart in the Kroger

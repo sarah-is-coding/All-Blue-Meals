@@ -167,3 +167,35 @@
     flex: 1 1 100%;
   }
 }
+
+/* Kroger section (KrogerSettingsSection): the chosen store and its actions. */
+.kroger-settings__store {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.kroger-settings__store-name {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  font-weight: 700;
+}
+
+.kroger-settings__store-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-muted-soft);
+}
+
+.kroger-settings__store-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.kroger-settings__saved {
+  margin: 0;
+}

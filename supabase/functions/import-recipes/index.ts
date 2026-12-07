@@ -3,7 +3,7 @@
 // - validate.ts: checking the request, the categories, and Gemini's output
 // - urlSafety.ts: which pasted URLs may be fetched (public pages only)
 // - sources.ts: fetching and stripping recipe pages
-// - cors.ts: which sites may call this function
+// - ../_shared/cors.ts: which sites may call this function
 // - prompt.ts: the prompts, including the ingredient naming rules
 // - schema.ts: the JSON shape Gemini must return
 // - categories.ts: the ingredient categories, read from the database
@@ -13,7 +13,7 @@
 // function's logs, without the user's text or recipes.
 
 import { type Category, loadCategories } from "./categories.ts";
-import { corsHeaders, parseAllowedOrigins } from "./cors.ts";
+import { corsHeaders, parseAllowedOrigins } from "../_shared/cors.ts";
 import { callGeminiWithBackoff, extractGeminiText, parseGeminiJson } from "./gemini.ts";
 import { buildGeneratePrompt, buildImportPrompt } from "./prompt.ts";
 import { buildRecipeSchema } from "./schema.ts";

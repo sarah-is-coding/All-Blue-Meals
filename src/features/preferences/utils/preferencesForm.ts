@@ -1,6 +1,6 @@
 // The Preferences form: string fields while editing, parsed on save.
 
-import { CADENCE_MAX, type CadenceUnit, type PlanningCadence, type UserPreferences } from "../../../lib/preferences/types";
+import { CADENCE_MAX, type CadenceUnit, type PlanningCadence, type PlanningPreferences } from "../../../lib/preferences/types";
 
 /** The quick choices; anything else is "custom" (a number and a unit). */
 export const CADENCE_PRESETS = [
@@ -28,7 +28,7 @@ export type PreferencesFormValues = {
 const presetFor = (cadence: PlanningCadence) =>
   CADENCE_PRESETS.find((preset) => preset.cadence.unit === cadence.unit && preset.cadence.count === cadence.count);
 
-export function toPreferencesFormValues(preferences: UserPreferences): PreferencesFormValues {
+export function toPreferencesFormValues(preferences: PlanningPreferences): PreferencesFormValues {
   const { planningCadence } = preferences;
   return {
     weekStartsOn: preferences.weekStartsOn === 1 ? "1" : "0",
@@ -38,7 +38,7 @@ export function toPreferencesFormValues(preferences: UserPreferences): Preferenc
   };
 }
 
-export type ParsedPreferences = { preferences: UserPreferences; error: null } | { preferences: null; error: string };
+export type ParsedPreferences = { preferences: PlanningPreferences; error: null } | { preferences: null; error: string };
 
 /** The preferences the form describes, or what's wrong with the custom cadence. */
 export function parsePreferencesForm(values: PreferencesFormValues): ParsedPreferences {
@@ -58,7 +58,7 @@ export function parsePreferencesForm(values: PreferencesFormValues): ParsedPrefe
   return { preferences: { weekStartsOn, planningCadence: { unit: values.customUnit, count } }, error: null };
 }
 
-export const samePreferences = (a: UserPreferences, b: UserPreferences): boolean =>
+export const samePreferences = (a: PlanningPreferences, b: PlanningPreferences): boolean =>
   a.weekStartsOn === b.weekStartsOn &&
   a.planningCadence.unit === b.planningCadence.unit &&
   a.planningCadence.count === b.planningCadence.count;

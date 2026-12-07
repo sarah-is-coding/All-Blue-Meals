@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { SAVE_PREFERENCES_ERROR } from "../constants";
+import KrogerSettingsSection from "../components/KrogerSettingsSection";
 import PlanningCadenceField from "../components/PlanningCadenceField";
 import WeekStartField from "../components/WeekStartField";
 import { usePreferencesActions, useUserPreferencesQuery } from "../queries";
@@ -14,8 +15,9 @@ import {
 const SAVED_MS = 4000;
 
 /**
- * The user's preferences, in sections (just "Meal planning" for now; new
- * kinds of preference get their own section). One Save button for the page.
+ * The user's preferences, in sections. "Meal planning" is a form with one
+ * Save button; "Kroger" saves each change as it's made, so it's a separate
+ * card below the form.
  */
 export default function PreferencesPage() {
   const { preferences, error: loadError } = useUserPreferencesQuery();
@@ -88,6 +90,8 @@ export default function PreferencesPage() {
           </p>
         ) : null}
       </form>
+
+      <KrogerSettingsSection kroger={preferences.kroger} />
     </section>
   );
 }

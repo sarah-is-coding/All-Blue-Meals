@@ -1,4 +1,4 @@
-// CORS for the import function (decision D3 in
+// CORS for the app's edge functions (decision D3 in
 // principles/evaluations/2026-11-24-plan.md): allow the app's own origins
 // only, echoing the request's Origin on an exact match (scheme, host, and
 // port) and always sending `Vary: Origin` (OWASP CORS guidance).

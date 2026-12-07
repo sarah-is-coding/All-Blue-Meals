@@ -2,19 +2,25 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import PreferencesPage from "../../../../features/preferences/pages/PreferencesPage";
 import { preferencesKeys } from "../../../../features/preferences/queries";
-import type { UserPreferences } from "../../../../lib/preferences/types";
+import { DEFAULT_PREFERENCES, type UserPreferences } from "../../../../lib/preferences/types";
 import { createTestQueryClient, renderWithProviders, TEST_USER_ID } from "../../../utils/renderWithProviders";
 
 vi.mock("../../../../features/preferences/api", () => ({
   getUserPreferences: vi.fn(),
   saveUserPreferences: vi.fn(),
+  saveKrogerSettings: vi.fn(),
 }));
 
-import { getUserPreferences, saveUserPreferences } from "../../../../features/preferences/api";
+vi.mock("../../../../features/kroger/api", () => ({
+  searchKrogerStores: vi.fn(),
+}));
+
+import { getUserPreferences, saveKrogerSettings, saveUserPreferences } from "../../../../features/preferences/api";
+import { searchKrogerStores } from "../../../../features/kroger/api";
 
 const T = { timeout: 1500 };
 
-const renderPage = (stored: UserPreferences = { weekStartsOn: 0, planningCadence: { unit: "week", count: 1 } }) => {
+const renderPage = (stored: UserPreferences = DEFAULT_PREFERENCES) => {
   const client = createTestQueryClient();
   // As in the app: preferences are loaded before any app page opens.
   client.setQueryData(preferencesKeys.user(TEST_USER_ID), stored);
@@ -26,13 +32,16 @@ const saveButton = () => screen.getByRole("button", { name: "Save preferences" }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(getUserPreferences).mockResolvedValue({ weekStartsOn: 0, planningCadence: { unit: "week", count: 1 } });
-  vi.mocked(saveUserPreferences).mockImplementation(async (_userId, preferences) => preferences);
+  vi.mocked(getUserPreferences).mockResolvedValue(DEFAULT_PREFERENCES);
+  vi.mocked(saveUserPreferences).mockImplementation(async (_userId, preferences) => ({
+    ...DEFAULT_PREFERENCES,
+    ...preferences,
+  }));
 });
 
 describe("PreferencesPage", () => {
   it("shows the saved preferences in a Meal planning section, with nothing to save yet", () => {
-    renderPage({ weekStartsOn: 1, planningCadence: { unit: "week", count: 2 } });
+    renderPage({ ...DEFAULT_PREFERENCES, weekStartsOn: 1, planningCadence: { unit: "week", count: 2 } });
 
     expect(screen.getByRole("heading", { level: 1, name: "Preferences" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Meal planning" })).toBeInTheDocument();
@@ -52,7 +61,7 @@ describe("PreferencesPage", () => {
     const expected = { weekStartsOn: 1, planningCadence: { unit: "month", count: 1 } };
     expect(saveUserPreferences).toHaveBeenCalledWith(TEST_USER_ID, expected);
     expect(await screen.findByText("Preferences saved.", undefined, T)).toBeInTheDocument();
-    expect(client.getQueryData(preferencesKeys.user(TEST_USER_ID))).toEqual(expected);
+    expect(client.getQueryData(preferencesKeys.user(TEST_USER_ID))).toEqual({ ...DEFAULT_PREFERENCES, ...expected });
     // Saved, so nothing left to save.
     expect(saveButton()).toBeDisabled();
   });
@@ -105,5 +114,93 @@ describe("PreferencesPage", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save your preferences."));
     expect(screen.getByRole("radio", { name: "Monday" })).toBeChecked();
     expect(saveButton()).toBeEnabled();
+  });
+});
+
+describe("PreferencesPage — Kroger", () => {
+  const HYDE_PARK = { locationId: "01400943", name: "Kroger Hyde Park", address: "3760 Paxton Ave, Cincinnati, OH 45209" };
+  const OAKLEY = { locationId: "01400376", name: "Kroger Oakley", address: "4613 Marburg Ave, Cincinnati, OH 45209" };
+  const WITH_STORE: UserPreferences = {
+    ...DEFAULT_PREFERENCES,
+    kroger: { store: { locationId: HYDE_PARK.locationId, name: HYDE_PARK.name }, fulfillment: "pickup" },
+  };
+
+  beforeEach(() => {
+    vi.mocked(searchKrogerStores).mockResolvedValue([HYDE_PARK, OAKLEY]);
+    vi.mocked(saveKrogerSettings).mockImplementation(async (_userId, kroger) => ({ ...DEFAULT_PREFERENCES, kroger }));
+  });
+
+  const krogerSection = () => screen.getByRole("region", { name: "Kroger" });
+
+  it("walks setting up a store: search by ZIP, choose, then pick delivery", async () => {
+    const user = userEvent.setup();
+    const { client } = renderPage();
+    expect(krogerSection()).toHaveAttribute("id", "kroger");
+    // No store yet: nothing about pickup or delivery.
+    expect(screen.queryByRole("radio", { name: "Pickup" })).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("ZIP code"), "45209");
+    await user.click(screen.getByRole("button", { name: "Find stores" }));
+    await user.click(await screen.findByRole("button", { name: "Choose Kroger Hyde Park" }, T));
+
+    expect(saveKrogerSettings).toHaveBeenCalledWith(TEST_USER_ID, {
+      store: { locationId: "01400943", name: "Kroger Hyde Park" },
+      fulfillment: "pickup",
+    });
+    expect(await screen.findByText("Kroger settings saved.", undefined, T)).toBeInTheDocument();
+    expect(screen.getByText("Kroger Hyde Park")).toBeInTheDocument();
+    // The picker closes once a store is chosen.
+    expect(screen.queryByLabelText("ZIP code")).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Pickup" })).toBeChecked();
+
+    await user.click(screen.getByRole("radio", { name: "Delivery" }));
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Delivery" })).toBeChecked(), T);
+    expect(saveKrogerSettings).toHaveBeenLastCalledWith(TEST_USER_ID, {
+      store: { locationId: "01400943", name: "Kroger Hyde Park" },
+      fulfillment: "delivery",
+    });
+    expect(client.getQueryData<UserPreferences>(preferencesKeys.user(TEST_USER_ID))?.kroger.fulfillment).toBe(
+      "delivery"
+    );
+  });
+
+  it("changes to another store, or keeps the current one", async () => {
+    const user = userEvent.setup();
+    renderPage(WITH_STORE);
+
+    await user.click(screen.getByRole("button", { name: "Change store" }));
+    expect(screen.getByLabelText("ZIP code")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Keep this store" }));
+    expect(screen.queryByLabelText("ZIP code")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Change store" }));
+    await user.type(screen.getByLabelText("ZIP code"), "45209");
+    await user.click(screen.getByRole("button", { name: "Find stores" }));
+    await user.click(await screen.findByRole("button", { name: "Choose Kroger Oakley" }, T));
+
+    expect(await screen.findByText("Kroger Oakley", undefined, T)).toBeInTheDocument();
+    expect(screen.queryByText("Kroger Hyde Park")).not.toBeInTheDocument();
+  });
+
+  it("removes the store, which turns Kroger off", async () => {
+    const user = userEvent.setup();
+    renderPage(WITH_STORE);
+
+    await user.click(screen.getByRole("button", { name: "Remove store" }));
+
+    expect(saveKrogerSettings).toHaveBeenCalledWith(TEST_USER_ID, { store: null, fulfillment: "pickup" });
+    expect(await screen.findByLabelText("ZIP code", undefined, T)).toBeInTheDocument();
+    expect(screen.queryByText("Kroger Hyde Park")).not.toBeInTheDocument();
+  });
+
+  it("shows a friendly error when saving the store fails", async () => {
+    vi.mocked(saveKrogerSettings).mockRejectedValue(new Error("Couldn't save your Kroger store. Try again."));
+    const user = userEvent.setup();
+    renderPage(WITH_STORE);
+
+    await user.click(screen.getByRole("button", { name: "Remove store" }));
+
+    expect(await screen.findByRole("alert", undefined, T)).toHaveTextContent("Couldn't save your Kroger store.");
+    expect(screen.getByText("Kroger Hyde Park")).toBeInTheDocument();
   });
 });

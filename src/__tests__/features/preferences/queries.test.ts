@@ -3,6 +3,7 @@ import {
   fetchUserPreferences,
   preferencesKeys,
   usePreferencesActions,
+  useSaveKrogerSettings,
   useUserPreferencesQuery,
 } from "../../../features/preferences/queries";
 import { DEFAULT_PREFERENCES, type UserPreferences } from "../../../lib/preferences/types";
@@ -11,11 +12,16 @@ import { createTestQueryClient, renderHookWithProviders, TEST_USER_ID } from "..
 vi.mock("../../../features/preferences/api", () => ({
   getUserPreferences: vi.fn(),
   saveUserPreferences: vi.fn(),
+  saveKrogerSettings: vi.fn(),
 }));
 
-import { getUserPreferences, saveUserPreferences } from "../../../features/preferences/api";
+import { getUserPreferences, saveKrogerSettings, saveUserPreferences } from "../../../features/preferences/api";
 
-const MONDAY_MONTHLY: UserPreferences = { weekStartsOn: 1, planningCadence: { unit: "month", count: 1 } };
+const MONDAY_MONTHLY: UserPreferences = {
+  ...DEFAULT_PREFERENCES,
+  weekStartsOn: 1,
+  planningCadence: { unit: "month", count: 1 },
+};
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -79,6 +85,38 @@ describe("usePreferencesActions", () => {
     const { result } = renderHookWithProviders(() => usePreferencesActions(), { client });
 
     await expect(result.current.save(MONDAY_MONTHLY)).rejects.toThrow("Couldn't save");
+    expect(client.getQueryData(preferencesKeys.user(TEST_USER_ID))).toEqual(DEFAULT_PREFERENCES);
+  });
+});
+
+describe("useSaveKrogerSettings", () => {
+  const WITH_STORE: UserPreferences = {
+    ...DEFAULT_PREFERENCES,
+    kroger: { store: { locationId: "01400943", name: "Kroger Hyde Park" }, fulfillment: "delivery" },
+  };
+
+  it("saves, then puts what was saved in the cache", async () => {
+    vi.mocked(saveKrogerSettings).mockResolvedValue(WITH_STORE);
+    const client = createTestQueryClient();
+    client.setQueryData(preferencesKeys.user(TEST_USER_ID), DEFAULT_PREFERENCES);
+    const { result } = renderHookWithProviders(() => useSaveKrogerSettings(), { client });
+
+    result.current.mutate(WITH_STORE.kroger);
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(saveKrogerSettings).toHaveBeenCalledWith(TEST_USER_ID, WITH_STORE.kroger);
+    expect(client.getQueryData(preferencesKeys.user(TEST_USER_ID))).toEqual(WITH_STORE);
+  });
+
+  it("reports a failed save and leaves the cache alone", async () => {
+    vi.mocked(saveKrogerSettings).mockRejectedValue(new Error("Couldn't save your Kroger store."));
+    const client = createTestQueryClient();
+    client.setQueryData(preferencesKeys.user(TEST_USER_ID), DEFAULT_PREFERENCES);
+    const { result } = renderHookWithProviders(() => useSaveKrogerSettings(), { client });
+
+    result.current.mutate(WITH_STORE.kroger);
+
+    await waitFor(() => expect(result.current.error?.message).toBe("Couldn't save your Kroger store."));
     expect(client.getQueryData(preferencesKeys.user(TEST_USER_ID))).toEqual(DEFAULT_PREFERENCES);
   });
 });

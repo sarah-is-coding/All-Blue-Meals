@@ -2,9 +2,9 @@ import {
   corsHeaders,
   DEFAULT_ALLOWED_ORIGINS,
   parseAllowedOrigins,
-} from "../../../../../supabase/functions/import-recipes/cors.ts";
+} from "../../../../../supabase/functions/_shared/cors.ts";
 
-describe("import function CORS", () => {
+describe("edge function CORS", () => {
   it("allows the production site and local dev by default", () => {
     expect(parseAllowedOrigins(undefined)).toEqual([
       "https://www.allbluemeals.com",

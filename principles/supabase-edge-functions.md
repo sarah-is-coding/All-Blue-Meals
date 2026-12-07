@@ -2,7 +2,7 @@
 
 Applies to: Deno 2 functions in `supabase/functions/` (today:
 `import-recipes`, which calls Gemini to turn pasted text and links into
-recipe drafts). These run on Supabase's servers, not in the browser.
+recipe drafts, and `kroger`, the app's only way to reach Kroger's API). These run on Supabase's servers, not in the browser.
 
 ## 1. Authenticate every request
 

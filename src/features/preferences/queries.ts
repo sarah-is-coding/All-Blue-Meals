@@ -1,8 +1,13 @@
 import { useMemo } from "react";
-import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCurrentUserId } from "../../lib/auth/sessionContext";
-import { DEFAULT_PREFERENCES, type UserPreferences } from "../../lib/preferences/types";
-import { getUserPreferences, saveUserPreferences } from "./api";
+import {
+  DEFAULT_PREFERENCES,
+  type KrogerSettings,
+  type PlanningPreferences,
+  type UserPreferences,
+} from "../../lib/preferences/types";
+import { getUserPreferences, saveKrogerSettings, saveUserPreferences } from "./api";
 
 // The only module in preferences that talks to TanStack Query. The app shell
 // loads preferences once and shares them through PreferencesContext
@@ -49,7 +54,7 @@ export function usePreferencesActions() {
 
   return useMemo(
     () => ({
-      async save(preferences: UserPreferences): Promise<UserPreferences> {
+      async save(preferences: PlanningPreferences): Promise<UserPreferences> {
         if (!userId) throw new Error("Sign in to save your preferences.");
         const saved = await saveUserPreferences(userId, preferences);
         const queryKey = preferencesKeys.user(userId);
@@ -60,4 +65,25 @@ export function usePreferencesActions() {
     }),
     [client, userId]
   );
+}
+
+/** Saving the Kroger store and pickup/delivery (a null store turns Kroger
+ *  off). Saves first, then updates the cached preferences, so the grocery
+ *  page and everything else reading them change at once. */
+export function useSaveKrogerSettings() {
+  const client = useQueryClient();
+  const userId = useCurrentUserId();
+
+  return useMutation({
+    mutationFn: (kroger: KrogerSettings) => {
+      if (!userId) throw new Error("Sign in to save your Kroger store.");
+      return saveKrogerSettings(userId, kroger);
+    },
+    onSuccess: async (saved) => {
+      if (!userId) return;
+      const queryKey = preferencesKeys.user(userId);
+      await client.cancelQueries({ queryKey });
+      client.setQueryData(queryKey, saved);
+    },
+  });
 }

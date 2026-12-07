@@ -1,6 +1,6 @@
 // AI recipe import and generation through the import-recipes edge function.
 
-import { FunctionsHttpError } from "@supabase/functions-js";
+import { resolveEdgeFunctionError } from "../../../lib/edgeFunctionError";
 import { supabase } from "../../../lib/supabaseClient";
 import type { ImportedRecipe, RecipeImportResult } from "../types";
 import { importedIngredientWarnings } from "../utils/importedIngredients";
@@ -20,29 +20,6 @@ const toImportResult = (data: unknown): RecipeImportResult => {
 
 const errorFrom = (data: unknown): string | null =>
   typeof data === "object" && data !== null && "error" in data && typeof data.error === "string" ? data.error : null;
-
-/**
- * When an edge function returns a non-2xx status, Supabase wraps it in a
- * FunctionsHttpError whose `.message` is always the generic
- * "Edge Function returned a non-2xx status code" string.  The real message
- * from the function body is in `.context` (the raw Response).  This helper
- * pulls that out so the UI can show something meaningful.
- */
-async function resolveEdgeFunctionError(error: unknown): Promise<Error> {
-  if (error instanceof FunctionsHttpError) {
-    try {
-      const body = (await error.context.json()) as { error?: string };
-      if (body?.error) {
-        return new Error(body.error);
-      }
-    } catch {
-      // Body wasn't JSON — fall through to the generic message.
-    }
-  }
-  return error instanceof Error
-    ? error
-    : new Error("An unexpected error occurred.");
-}
 
 export async function extractRecipesFromText(text: string): Promise<RecipeImportResult> {
   const trimmedText = text.trim();

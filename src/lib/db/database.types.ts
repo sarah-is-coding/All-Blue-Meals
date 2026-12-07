@@ -24,6 +24,7 @@ export type Database = {
           source: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           alias_key: string
           alias_name: string
@@ -59,6 +60,7 @@ export type Database = {
           name: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           description: string
           id: string
@@ -82,6 +84,7 @@ export type Database = {
           name: string
           name_key: string
         }
+        ComputedFields: never
         Insert: {
           category?: string
           created_at?: string
@@ -119,6 +122,7 @@ export type Database = {
           servings_override: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -153,14 +157,21 @@ export type Database = {
         Row: {
           created_at: string
           display_name: string | null
+          kroger_fulfillment: string
+          kroger_location_id: string | null
+          kroger_store_name: string | null
           plan_cadence_count: number
           plan_cadence_unit: string
           user_id: string
           week_starts_on: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string | null
+          kroger_fulfillment?: string
+          kroger_location_id?: string | null
+          kroger_store_name?: string | null
           plan_cadence_count?: number
           plan_cadence_unit?: string
           user_id: string
@@ -169,6 +180,9 @@ export type Database = {
         Update: {
           created_at?: string
           display_name?: string | null
+          kroger_fulfillment?: string
+          kroger_location_id?: string | null
+          kroger_store_name?: string | null
           plan_cadence_count?: number
           plan_cadence_unit?: string
           user_id?: string
@@ -189,6 +203,7 @@ export type Database = {
           substitute_for: string | null
           unit: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -245,6 +260,7 @@ export type Database = {
           recipe_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -285,6 +301,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cook_minutes?: number | null
           created_at?: string
@@ -296,7 +313,7 @@ export type Database = {
           servings?: number | null
           source_url?: string | null
           tags?: string[] | null
-          tags_lower?: string[] | null
+          tags_lower?: never
           title: string
           user_id: string
         }
@@ -311,7 +328,7 @@ export type Database = {
           servings?: number | null
           source_url?: string | null
           tags?: string[] | null
-          tags_lower?: string[] | null
+          tags_lower?: never
           title?: string
           user_id?: string
         }
@@ -326,6 +343,7 @@ export type Database = {
           saved_plan_id: string
           servings_override: number | null
         }
+        ComputedFields: never
         Insert: {
           day_offset: number
           id?: string
@@ -368,6 +386,7 @@ export type Database = {
           source_start_date: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string

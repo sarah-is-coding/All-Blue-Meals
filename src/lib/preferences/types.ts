@@ -13,15 +13,37 @@ export type PlanningCadence = {
   count: number;
 };
 
-export type UserPreferences = {
+/** The user's Kroger store, as saved on their profile. */
+export type KrogerStore = {
+  locationId: string;
+  /** The store's name as Kroger gives it ("Kroger Hyde Park"). */
+  name: string;
+};
+
+/** How the user gets Kroger groceries; sent with items added to their cart. */
+export type KrogerFulfillment = "pickup" | "delivery";
+
+/** Shopping at Kroger. No store means no Kroger features. */
+export type KrogerSettings = {
+  store: KrogerStore | null;
+  fulfillment: KrogerFulfillment;
+};
+
+/** The meal planning preferences, edited together on the Preferences form. */
+export type PlanningPreferences = {
   weekStartsOn: WeekStartDay;
   planningCadence: PlanningCadence;
+};
+
+export type UserPreferences = PlanningPreferences & {
+  kroger: KrogerSettings;
 };
 
 /** How the app behaved before preferences existed, and what a new user gets. */
 export const DEFAULT_PREFERENCES: UserPreferences = {
   weekStartsOn: 0,
   planningCadence: { unit: "week", count: 1 },
+  kroger: { store: null, fulfillment: "pickup" },
 };
 
 /** The most of each unit a cadence can be (the database allows 1–90). */

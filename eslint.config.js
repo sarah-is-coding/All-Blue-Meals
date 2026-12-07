@@ -13,7 +13,8 @@ const featureDependencies = {
   'meal-plans': [],
   recipes: ['ingredients', 'meal-plans'],
   grocery: ['ingredients', 'meal-plans'],
-  preferences: [],
+  kroger: [],
+  preferences: ['kroger'],
 }
 
 const features = Object.keys(featureDependencies)
