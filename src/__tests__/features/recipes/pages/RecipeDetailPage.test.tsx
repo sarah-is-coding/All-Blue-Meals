@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import RecipeDetailPage from "../../../../features/recipes/pages/RecipeDetailPage";
 import { getWeekDays } from "../../../../features/meal-plans/utils/weekDays";
-import { getWeekStartIso, shiftWeekStartIso, toIsoDate } from "../../../../lib/utils/dates";
+import { getWeekStartIso, shiftWeekStartIso } from "../../../../lib/utils/dates";
 
 const navigate = vi.fn();
 
@@ -101,34 +101,23 @@ const renderPage = (client = createTestQueryClient()) =>
     { client }
   );
 
-const renderPageWithMealSlot = (mealSlot: { date: string; mealType: string }) =>
-  renderWithProviders(
-    <MemoryRouter
-      initialEntries={[
-        {
-          pathname: "/recipes/recipe-1",
-          state: { from: "meal-planner", mealSlot },
-        },
-      ]}
-    >
-      <Routes>
-        <Route path="/recipes/:recipeId" element={<RecipeDetailPage />} />
-      </Routes>
-    </MemoryRouter>
-  );
-
-/** Render the detail page reached with `state`, plus a stand-in recipes list
- *  that shows the location state it was returned to with. */
+/** Render the detail page reached with `state`, plus stand-in recipes list
+ *  and planner pages that show the location state they were returned to with. */
 const renderPageArrivingWith = (state: Record<string, unknown> | undefined) =>
   renderWithProviders(
     <MemoryRouter initialEntries={[{ pathname: "/recipes/recipe-1", state }]}>
       <Routes>
         <Route path="/recipes/:recipeId" element={<RecipeDetailPage />} />
         <Route path="/recipes" element={<RecipesListStandIn />} />
-        <Route path="/meal-plans" element={<p>Meal planner page</p>} />
+        <Route path="/meal-plans" element={<PlannerStandIn />} />
       </Routes>
     </MemoryRouter>
   );
+
+function PlannerStandIn() {
+  const location = useLocation();
+  return <p>Meal planner page, state: {JSON.stringify(location.state)}</p>;
+}
 
 function RecipesListStandIn() {
   const location = useLocation();
@@ -159,21 +148,17 @@ describe("RecipeDetailPage — back links follow how you arrived", () => {
     expect(await backLinkNames()).toEqual(["Back to Meal Planner"]);
   });
 
-  it("picking a recipe for a planner slot: back to the recipes list or the planner", async () => {
-    renderPageArrivingWith({ from: "meal-planner", mealSlot: { date: "2026-11-17", mealType: "dinner" } });
-    expect(await backLinkNames()).toEqual(["Back to Recipes", "Back to Meal Planner"]);
-  });
-
-  it("going back to the list keeps the slot being picked for", async () => {
+  // Behavior change: opened from the planner's recipe search card, back goes
+  // to the planner (not the Recipes page) and carries the search to reopen.
+  it("from the planner's recipe search card: back to the planner, with the search", async () => {
     const user = userEvent.setup();
-    const mealSlot = { date: "2026-11-17", mealType: "dinner" };
-    renderPageArrivingWith({ from: "meal-planner", mealSlot });
-    await backLinkNames();
+    const recipeSearch = { slot: { date: "2026-11-17", mealType: "dinner" }, term: "taco", page: 2 };
+    renderPageArrivingWith({ from: "meal-planner", recipeSearch });
+    expect(await backLinkNames()).toEqual(["Back to Meal Planner"]);
 
-    await user.click(screen.getByRole("link", { name: "Back to Recipes" }));
-    // The list gets the slot back, so its "Picking a recipe for…" banner stays.
+    await user.click(screen.getByRole("link", { name: "Back to Meal Planner" }));
     expect(
-      await screen.findByText(`Recipes list page, state: ${JSON.stringify({ mealSlot })}`)
+      await screen.findByText(`Meal planner page, state: ${JSON.stringify({ recipeSearch })}`)
     ).toBeInTheDocument();
   });
 });
@@ -230,27 +215,6 @@ describe("RecipeDetailPage", () => {
       );
     });
     expect(await screen.findByText("Added to your meal plan.")).toBeInTheDocument();
-  });
-
-  it("preselects the day and meal from an incoming meal slot when adding to plan", async () => {
-    const farFutureDate = new Date();
-    farFutureDate.setDate(farFutureDate.getDate() + 30);
-    const initialDay = toIsoDate(farFutureDate);
-    const expectedDay = getWeekDays(getWeekStartIso(farFutureDate, 0)).find(
-      (day) => day.dateIso === initialDay
-    );
-
-    const user = userEvent.setup();
-    renderPageWithMealSlot({ date: initialDay, mealType: "breakfast" });
-
-    await screen.findByText("Chicken Caesar Taco Salad");
-    await user.click(screen.getByRole("button", { name: "Add to Plan" }));
-
-    const slot = await screen.findByRole("button", {
-      name: `Breakfast on ${expectedDay?.fullLabel}`,
-    });
-    expect(slot).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Add recipe" })).toBeEnabled();
   });
 
   // One sticky Save button at the end of the form (there used to be a second

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import LoadingModal from "../../../components/feedback/LoadingModal";
 import { useWeek } from "../../../lib/preferences/useWeek";
@@ -6,8 +6,9 @@ import MealPlannerCalendar from "../components/MealPlannerCalendar";
 import PlanBrowserPanel from "../components/PlanBrowserPanel";
 import { formatWeekRangeLabel, shiftWeekStartIso } from "../../../lib/utils/dates";
 import { getWeekDays } from "../utils/weekDays";
-import { useMealPlanActions, useMealPlanWeek } from "../queries";
-import type { MealType } from "../types";
+import { useAddPlannedMeal, useMealPlanActions, useMealPlanWeek } from "../queries";
+import type { MealType, PlannerRecipeSearch, PlannerRecipeSearchCardProps } from "../types";
+import { formatMealSlot, readPlannerRecipeSearch } from "../utils/plannerRecipeSearch";
 import {
   getPlannerStartWeek,
   saveMealPlannerViewState,
@@ -16,14 +17,23 @@ import { opensSavedPlansTab } from "../utils/savedPlansNavigation";
 
 const isIsoDate = (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value);
 
-export default function MealPlansPage() {
+type Props = {
+  /** Renders the recipe search card (the recipes feature's; src/app passes
+   *  it in, since meal-plans can't import recipes). */
+  renderRecipeSearch?: (props: PlannerRecipeSearchCardProps) => ReactNode;
+};
+
+export default function MealPlansPage({ renderRecipeSearch }: Props) {
   const location = useLocation();
   const jumpToDate = (location.state as { jumpToDate?: string } | null)?.jumpToDate;
   const weeks = useWeek();
 
+  // Back from a recipe opened in the search card: reopen it as it was.
+  const [restoredSearch] = useState(() => readPlannerRecipeSearch(location.state));
   const [initialState] = useState(() => {
-    if (jumpToDate && isIsoDate(jumpToDate)) {
-      return { weekStartIso: weeks.startOf(jumpToDate) };
+    const date = restoredSearch?.slot.date ?? jumpToDate;
+    if (date && isIsoDate(date)) {
+      return { weekStartIso: weeks.startOf(date) };
     }
     return { weekStartIso: getPlannerStartWeek(weeks.weekStartsOn) };
   });
@@ -38,6 +48,27 @@ export default function MealPlansPage() {
   const [removingItemId, setRemovingItemId] = useState<string | null>(null);
   const [movingItemId, setMovingItemId] = useState<string | null>(null);
   const [updatingServingsItemId, setUpdatingServingsItemId] = useState<string | null>(null);
+
+  // ── Recipe search card ────────────────────────────────────────────────────
+  // A slot's "Search recipes" opens it above Browse plans and scrolls to it.
+  const [recipeSearch, setRecipeSearch] = useState<PlannerRecipeSearch | null>(restoredSearch);
+  const [scrollRequest, setScrollRequest] = useState(restoredSearch ? 1 : 0);
+  const recipeSearchRef = useRef<HTMLDivElement>(null);
+  const addMeal = useAddPlannedMeal();
+  // Scrolling is a browser API: do it once the card is on screen.
+  useEffect(() => {
+    if (scrollRequest > 0) recipeSearchRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  }, [scrollRequest]);
+
+  const openRecipeSearch = (date: string, mealType: MealType) => {
+    setRecipeSearch((current) => ({
+      slot: { date, mealType },
+      term: current?.term ?? "",
+      page: current?.page ?? 1,
+    }));
+    addMeal.reset();
+    setScrollRequest((count) => count + 1);
+  };
 
   const weekDays = useMemo(() => getWeekDays(weekStartIso), [weekStartIso]);
   const weekLabel = useMemo(() => formatWeekRangeLabel(weekStartIso), [weekStartIso]);
@@ -157,9 +188,30 @@ export default function MealPlansPage() {
           onMoveItem={handleMoveItem}
           onUpdateItemServings={handleUpdateItemServings}
           onRemoveItem={handleRemoveItem}
+          onSearchRecipes={renderRecipeSearch ? openRecipeSearch : undefined}
         />
 
         <div className="meal-planner-sidebar">
+          {recipeSearch && renderRecipeSearch ? (
+            <div ref={recipeSearchRef} className="meal-planner-sidebar__recipe-search">
+              {renderRecipeSearch({
+                search: recipeSearch,
+                slotLabel: formatMealSlot(recipeSearch.slot),
+                onSearchChange: (term, page) => setRecipeSearch({ ...recipeSearch, term, page }),
+                onAdd: (recipeId) =>
+                  addMeal.mutate({
+                    plannedFor: recipeSearch.slot.date,
+                    mealType: recipeSearch.slot.mealType,
+                    recipeId,
+                    servingsOverride: null,
+                  }),
+                adding: addMeal.isPending,
+                addError: addMeal.error ? addMeal.error.message || "Couldn't add the recipe." : null,
+                addedRecipeId: addMeal.isSuccess ? addMeal.variables.recipeId : null,
+                onClose: () => setRecipeSearch(null),
+              })}
+            </div>
+          ) : null}
           <PlanBrowserPanel
             currentWeekStartIso={weekStartIso}
             currentWeekHasItems={items.length > 0}

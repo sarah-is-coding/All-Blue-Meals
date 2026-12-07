@@ -8,7 +8,7 @@ import { prefetchMealPlanWeeks } from "../../../../features/meal-plans/queries";
 import { MemoryRouter } from "react-router-dom";
 import MealPlansPage from "../../../../features/meal-plans/pages/MealPlansPage";
 import type { UserPreferences } from "../../../../lib/preferences/types";
-import type { PlannedMeal } from "../../../../features/meal-plans/types";
+import type { PlannedMeal, PlannerRecipeSearchCardProps } from "../../../../features/meal-plans/types";
 import {
   createDateFromIso,
   getWeekEndIso,
@@ -24,12 +24,14 @@ vi.mock("../../../../features/meal-plans/api", () => ({
   deletePlannedMeal: vi.fn(),
   movePlannedMeal: vi.fn(),
   updatePlannedMealServings: vi.fn(),
+  addPlannedMeal: vi.fn(),
   previewSavedMealPlan: vi.fn(),
   saveMealsAsPlan: vi.fn(),
   searchSavedMealPlans: vi.fn().mockResolvedValue([]),
 }));
 
 import {
+  addPlannedMeal,
   copyMealsBetween,
   deletePlannedMeal,
   listPlannedMealsBetween,
@@ -356,5 +358,110 @@ describe("MealPlansPage — loading weeks", () => {
     mockListPlannedMealsForWeek.mockRejectedValue(new Error("Network down"));
     renderPage(["/meal-plans"]);
     expect(await screen.findByText("Network down", undefined, T)).toBeInTheDocument();
+  });
+});
+
+describe("MealPlansPage — recipe search card", () => {
+  // A stand-in for the recipes feature's card: shows what the page gives it.
+  function CardStandIn(props: PlannerRecipeSearchCardProps) {
+    return (
+      <section aria-label="Recipe search">
+        <p>For {props.slotLabel}</p>
+        <p>
+          term: {props.search.term}, page: {props.search.page}
+        </p>
+        {props.addedRecipeId ? <p>added: {props.addedRecipeId}</p> : null}
+        <button type="button" onClick={() => props.onSearchChange("taco", 2)}>
+          search taco
+        </button>
+        <button type="button" onClick={() => props.onAdd("recipe-9")}>
+          add recipe-9
+        </button>
+        <button type="button" onClick={props.onClose}>
+          close
+        </button>
+      </section>
+    );
+  }
+
+  const renderWithCard = (initialEntries: Parameters<typeof MemoryRouter>[0]["initialEntries"]) =>
+    renderWithProviders(
+      <MemoryRouter initialEntries={initialEntries}>
+        <MealPlansPage renderRecipeSearch={(props) => <CardStandIn {...props} />} />
+      </MemoryRouter>
+    );
+
+  let scrolled: Element[] = [];
+  const original = Element.prototype.scrollIntoView;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.sessionStorage.clear();
+    mockListPlannedMealsForWeek.mockResolvedValue([]);
+    vi.mocked(listPlannedMealsBetween).mockResolvedValue([]);
+    scrolled = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+  });
+  afterEach(() => {
+    Element.prototype.scrollIntoView = original;
+  });
+
+  it("opens above Browse plans for the slot's Search recipes, and scrolls to it", async () => {
+    renderWithCard(["/meal-plans"]);
+    const slotName = new RegExp(`^Dinner on `);
+    const dinner = (await screen.findAllByRole("region", { name: slotName }, T))[0]!;
+
+    fireEvent.click(within(dinner).getByRole("button", { name: "Search recipes" }));
+
+    const card = await screen.findByRole("region", { name: "Recipe search" }, T);
+    expect(within(card).getByText(/^For .* · Dinner$/)).toBeInTheDocument();
+    const browse = screen.getByRole("heading", { name: "Browse plans" });
+    expect(card.compareDocumentPosition(browse) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await waitFor(() => expect(scrolled.some((element) => element.contains(card))).toBe(true));
+  });
+
+  it("adds the chosen recipe to the slot", async () => {
+    vi.mocked(addPlannedMeal).mockResolvedValue(item("new", "Tacos", THIS_WEEK));
+    renderWithCard(["/meal-plans"]);
+    const dinner = (await screen.findAllByRole("region", { name: /^Dinner on / }, T))[0]!;
+    fireEvent.click(within(dinner).getByRole("button", { name: "Search recipes" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "add recipe-9" }, T));
+
+    await waitFor(() =>
+      expect(addPlannedMeal).toHaveBeenCalledWith({
+        plannedFor: THIS_WEEK,
+        mealType: "dinner",
+        recipeId: "recipe-9",
+        servingsOverride: null,
+      })
+    );
+    expect(await screen.findByText("added: recipe-9", undefined, T)).toBeInTheDocument();
+  });
+
+  it("keeps its search and page, and closes", async () => {
+    renderWithCard(["/meal-plans"]);
+    const dinner = (await screen.findAllByRole("region", { name: /^Dinner on / }, T))[0]!;
+    fireEvent.click(within(dinner).getByRole("button", { name: "Search recipes" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "search taco" }, T));
+    expect(screen.getByText("term: taco, page: 2")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "close" }));
+    expect(screen.queryByRole("region", { name: "Recipe search" })).not.toBeInTheDocument();
+  });
+
+  it("reopens as it was when coming back from a recipe opened in it, on that slot's week", async () => {
+    const recipeSearch = { slot: { date: "2026-03-18", mealType: "lunch" }, term: "soup", page: 3 };
+    renderWithCard([{ pathname: "/meal-plans", state: { recipeSearch } }]);
+
+    const card = await screen.findByRole("region", { name: "Recipe search" }, T);
+    expect(within(card).getByText("For Wed, Mar 18 · Lunch")).toBeInTheDocument();
+    expect(within(card).getByText("term: soup, page: 3")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mockListPlannedMealsForWeek).toHaveBeenCalledWith(getWeekStartIso(createDateFromIso("2026-03-18"), 0))
+    );
+    await waitFor(() => expect(scrolled.some((element) => element.contains(card))).toBe(true));
   });
 });

@@ -23,7 +23,7 @@ Workspace routes (at the site root; signed-out visitors are sent to `/auth`):
 | `recipes/import` | AI import from pasted notes and/or URLs |
 | `recipes/generate` | AI-generate recipe drafts from a request |
 | `recipes/:recipeId` | View, edit, rate, delete, or add a recipe to a plan |
-| `meal-plans` | Weekly meal planner; copy past weeks or apply saved plans |
+| `meal-plans` | Weekly meal planner; copy past weeks or apply saved plans. A slot's "Search recipes" opens a recipe search card above Browse plans: select a recipe, then open it or add it to the slot (back from an opened recipe reopens the card as it was) |
 | `saved-meal-plans` | Rename or delete saved plan templates |
 | `grocery` | Generate and check off a grocery list from a date range or saved plan; with a Kroger store, match it to Kroger products and send it to the Kroger cart |
 | `preferences` | How often you plan (sets the default dates), whether weeks start on Sunday or Monday, and the Kroger store, pickup or delivery, and Kroger account. Opened from the user icon next to Sign out |

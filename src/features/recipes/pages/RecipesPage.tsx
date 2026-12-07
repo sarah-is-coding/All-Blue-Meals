@@ -1,14 +1,11 @@
 import { useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import RecipeFiltersPanel from "../components/RecipeFiltersPanel";
 import RecipeResults from "../components/RecipeResults";
 import RecipeTagFolders from "../components/RecipeTagFolders";
 import RecipeViewMenu from "../components/RecipeViewMenu";
 import { useRecipeList, useRecipeTagFolders } from "../queries";
-import { MEAL_TYPE_OPTIONS } from "../../meal-plans/constants";
 import { useDebouncedValue } from "../../../lib/hooks/useDebouncedValue";
-import { createDateFromIso } from "../../../lib/utils/dates";
-import type { MealType } from "../../meal-plans/types";
 import type { RecipeListFilters, RecipeListView } from "../types";
 import {
   clearRecipeListViewState,
@@ -21,26 +18,7 @@ const RECIPES_PER_PAGE = 12;
 /** How long typing pauses before the list searches. */
 const SEARCH_DEBOUNCE_MS = 220;
 
-type MealSlot = { date: string; mealType: MealType };
-type RecipesPageLocationState = { mealSlot?: MealSlot };
-
-const mealSlotDateFormatter = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-});
-
-const formatMealSlot = (mealSlot: MealSlot): string => {
-  const mealTypeLabel =
-    MEAL_TYPE_OPTIONS.find((option) => option.value === mealSlot.mealType)?.label ??
-    mealSlot.mealType;
-  return `${mealSlotDateFormatter.format(createDateFromIso(mealSlot.date))} · ${mealTypeLabel}`;
-};
-
 export default function RecipesPage() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const mealSlot = (location.state as RecipesPageLocationState | null)?.mealSlot;
   const [initialState] = useState(loadRecipeListViewState);
   const [searchInput, setSearchInput] = useState(initialState.searchInput);
   // Typing searches after a short pause. Search (or Enter) searches now, and
@@ -111,20 +89,6 @@ export default function RecipesPage() {
     <section className="workspace-route recipe-route">
       <article className="workspace-card recipe-shell">
         <h1>Recipes</h1>
-
-        {mealSlot ? (
-          <p className="recipe-meal-slot-banner">
-            Picking a recipe for <strong>{formatMealSlot(mealSlot)}</strong>
-            {" · "}
-            <button
-              type="button"
-              className="recipe-meal-slot-banner__cancel"
-              onClick={() => navigate(location.pathname, { replace: true, state: null })}
-            >
-              Cancel
-            </button>
-          </p>
-        ) : null}
 
         <div className="recipe-toolbar">
           {/* Typing searches after a short pause; Search (or Enter) searches now. */}
@@ -270,7 +234,6 @@ export default function RecipesPage() {
             currentPage={currentPage}
             pageSize={RECIPES_PER_PAGE}
             onPageChange={setCurrentPage}
-            mealSlot={mealSlot}
             onOpenRecipe={persistListState}
             emptyMessage={view === "tags" ? "No recipes in this folder match the search or filters." : undefined}
           />

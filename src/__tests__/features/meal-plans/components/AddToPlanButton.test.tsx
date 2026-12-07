@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import AddToPlanButton from "../../../../features/meal-plans/components/AddToPlanButton";
 import { getWeekDays } from "../../../../features/meal-plans/utils/weekDays";
-import { getWeekStartIso, shiftWeekStartIso, toIsoDate } from "../../../../lib/utils/dates";
+import { getWeekStartIso, shiftWeekStartIso } from "../../../../lib/utils/dates";
 
 const navigate = vi.fn();
 
@@ -138,26 +138,8 @@ describe("AddToPlanButton", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it("preselects the initial day and meal so Add recipe is immediately available", async () => {
-    const farFutureDate = new Date();
-    farFutureDate.setDate(farFutureDate.getDate() + 30);
-    const initialDay = toIsoDate(farFutureDate);
-    const expectedWeekStartIso = getWeekStartIso(farFutureDate, 0);
-    const expectedDay = getWeekDays(expectedWeekStartIso).find(
-      (day) => day.dateIso === initialDay
-    );
-
-    const user = userEvent.setup();
-    renderButton({ initialDay, initialMealType: "breakfast" });
-
-    await user.click(screen.getByRole("button", { name: "Add to Plan" }));
-
-    const slot = await screen.findByRole("button", {
-      name: `Breakfast on ${expectedDay?.fullLabel}`,
-    });
-    expect(slot).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Add recipe" })).toBeEnabled();
-  });
+  // The slot pre-fill was removed: adding to a particular slot now happens
+  // on the planner, in its recipe search card (MealPlansPage tests).
 
   it("shows an error message when assignment fails", async () => {
     mockAddPlannedMeal.mockRejectedValue(new Error("Failed to add recipe to plan."));

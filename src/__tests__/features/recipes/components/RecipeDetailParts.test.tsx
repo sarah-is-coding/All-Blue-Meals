@@ -69,9 +69,14 @@ describe("RecipeBackLinks", () => {
     expect(screen.getByRole("link", { name: "Back to Home" })).toHaveAttribute("href", "/");
   });
 
-  it("offers both when picking a recipe for a planner slot", () => {
-    renderLinks({ from: "meal-planner", mealSlot: { date: "2026-11-17", mealType: "dinner" } });
-    expect(screen.getAllByRole("link")).toHaveLength(2);
+  // Behavior change: picking a recipe for a slot no longer goes through the
+  // Recipes page, so there's only the planner to go back to, reopening its
+  // recipe search card.
+  it("goes back to the planner's recipe search card when opened from it", () => {
+    const recipeSearch = { slot: { date: "2026-11-17", mealType: "dinner" as const }, term: "taco", page: 2 };
+    renderLinks({ from: "meal-planner", recipeSearch });
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Back to Meal Planner" })).toHaveAttribute("href", "/meal-plans");
   });
 });
 

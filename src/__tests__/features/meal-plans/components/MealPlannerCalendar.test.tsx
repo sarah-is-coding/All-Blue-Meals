@@ -26,7 +26,7 @@ function LocationProbe() {
   return <p>state: {JSON.stringify(location.state)}</p>;
 }
 
-const renderCalendar = () =>
+const renderCalendar = ({ onSearchRecipes }: { onSearchRecipes?: (date: string, mealType: string) => void } = {}) =>
   render(
     <MemoryRouter initialEntries={["/meal-plans"]}>
       <Routes>
@@ -45,6 +45,7 @@ const renderCalendar = () =>
               onMoveItem={noop}
               onUpdateItemServings={noop}
               onRemoveItem={noop}
+              onSearchRecipes={onSearchRecipes}
             />
           }
         />
@@ -54,30 +55,24 @@ const renderCalendar = () =>
   );
 
 describe("MealPlannerCalendar", () => {
-  it("shows a Search recipes link on every slot", () => {
-    renderCalendar();
-
-    const dinnerSlot = screen.getByRole("region", { name: "Dinner on Monday, January 5" });
-    expect(within(dinnerSlot).getByRole("link", { name: "Search recipes" })).toBeInTheDocument();
+  // Behavior change: "Search recipes" was a link to the Recipes page; it's now
+  // a button that opens the planner's recipe search card for that slot.
+  it("has a Search recipes button on every slot that asks for that slot's search", async () => {
+    const user = userEvent.setup();
+    const onSearchRecipes = vi.fn();
+    renderCalendar({ onSearchRecipes });
 
     const breakfastSlot = screen.getByRole("region", { name: "Breakfast on Tuesday, January 6" });
-    expect(
-      within(breakfastSlot).getByRole("link", { name: "Search recipes" })
-    ).toBeInTheDocument();
-  });
-
-  it("navigates to the recipe search page carrying the slot's date and meal type", async () => {
-    const user = userEvent.setup();
-    renderCalendar();
+    expect(within(breakfastSlot).getByRole("button", { name: "Search recipes" })).toBeInTheDocument();
 
     const dinnerSlot = screen.getByRole("region", { name: "Dinner on Monday, January 5" });
-    await user.click(within(dinnerSlot).getByRole("link", { name: "Search recipes" }));
+    await user.click(within(dinnerSlot).getByRole("button", { name: "Search recipes" }));
+    expect(onSearchRecipes).toHaveBeenCalledWith("2026-01-05", "dinner");
+  });
 
-    expect(
-      await screen.findByText(
-        `state: ${JSON.stringify({ mealSlot: { date: "2026-01-05", mealType: "dinner" } })}`
-      )
-    ).toBeInTheDocument();
+  it("has no Search recipes without somewhere to search", () => {
+    renderCalendar();
+    expect(screen.queryByRole("button", { name: "Search recipes" })).not.toBeInTheDocument();
   });
 
   describe("picker mode", () => {

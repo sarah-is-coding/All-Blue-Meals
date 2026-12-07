@@ -223,8 +223,6 @@ export default function RecipeDetailPage() {
                 recipeId={recipeId}
                 recipeTitle={formValues.title}
                 recipeServings={recipeBaseServings}
-                initialDay={locationState?.mealSlot?.date}
-                initialMealType={locationState?.mealSlot?.mealType}
               />
             ) : null}
             {editing ? (

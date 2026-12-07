@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCurrentUserId } from "../../lib/auth/sessionContext";
 import { isInWeek, shiftWeekStartIso } from "../../lib/utils/dates";
 import {
@@ -387,4 +387,11 @@ export function useSavedMealPlanActions() {
       },
     };
   }, [client, userId]);
+}
+
+/** Adding a recipe to a meal slot, as a mutation (pending and error state
+ *  for the caller); the cache updates are useMealPlanActions().addItem's. */
+export function useAddPlannedMeal() {
+  const actions = useMealPlanActions();
+  return useMutation({ mutationFn: (input: AddPlannedMealInput) => actions.addItem(input) });
 }

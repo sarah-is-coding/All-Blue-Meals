@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useWeek } from "../../../lib/preferences/useWeek";
-import { DEFAULT_MEAL_TYPE } from "../constants";
 import { formatWeekRangeLabel, shiftWeekStartIso } from "../../../lib/utils/dates";
 import { getWeekDays } from "../utils/weekDays";
 import { useMealPlanWeek } from "../queries";
@@ -10,8 +9,6 @@ import MealPlannerCalendar from "./MealPlannerCalendar";
 type AddToPlanModalProps = {
   recipeTitle: string;
   recipeServings: number | null;
-  initialDay?: string;
-  initialMealType?: MealType;
   onCancel: () => void;
   onConfirm: (
     plannedFor: string,
@@ -54,20 +51,14 @@ function getServingsOverride(
 export default function AddToPlanModal({
   recipeTitle,
   recipeServings,
-  initialDay,
-  initialMealType,
   onCancel,
   onConfirm,
   confirming,
 }: AddToPlanModalProps) {
   const week = useWeek();
-  // The week of the given day, or next week.
-  const [weekStartIso, setWeekStartIso] = useState(() =>
-    initialDay ? week.startOf(initialDay) : shiftWeekStartIso(week.current(), 1)
-  );
-  const [selectedSlot, setSelectedSlot] = useState<{ date: string; mealType: MealType } | null>(
-    initialDay ? { date: initialDay, mealType: initialMealType ?? DEFAULT_MEAL_TYPE } : null
-  );
+  // Next week: this week is often already planned.
+  const [weekStartIso, setWeekStartIso] = useState(() => shiftWeekStartIso(week.current(), 1));
+  const [selectedSlot, setSelectedSlot] = useState<{ date: string; mealType: MealType } | null>(null);
   const [servingsInput, setServingsInput] = useState(recipeServings ? String(recipeServings) : "");
 
   const {

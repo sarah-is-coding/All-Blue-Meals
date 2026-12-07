@@ -1,9 +1,11 @@
 import { Link } from "react-router-dom";
-import type { MealType } from "../../meal-plans/types";
+import type { PlannerRecipeSearch } from "../../meal-plans/types";
 
 export type RecipeBackLinksState = {
   from?: "meal-planner" | "home";
-  mealSlot?: { date: string; mealType: MealType };
+  /** Opened from the planner's recipe search card: going back reopens it
+   *  with the same slot, search, and page. */
+  recipeSearch?: PlannerRecipeSearch;
 };
 
 type BackLink = { label: string; to: string; state?: object };
@@ -13,14 +15,14 @@ const MEAL_PLANNER: BackLink = { label: "Meal Planner", to: "/meal-plans" };
 const HOME: BackLink = { label: "Home", to: "/" };
 
 /**
- * The pages along the path that led to a recipe. Picking a recipe for a
- * planner slot goes planner → recipes list → recipe, so both are offered (the
- * list keeps its "Picking a recipe for…" banner and saved search). A meal
- * opened from the planner or the home page goes back there; anything else
- * came from the recipes list.
+ * Where a recipe was opened from. From the planner's recipe search card,
+ * back reopens the card as it was; a meal opened from the planner or the
+ * home page goes back there; anything else came from the recipes list.
  */
 function backLinksFor(state: RecipeBackLinksState | null): BackLink[] {
-  if (state?.mealSlot) return [{ ...RECIPES, state: { mealSlot: state.mealSlot } }, MEAL_PLANNER];
+  if (state?.from === "meal-planner" && state.recipeSearch) {
+    return [{ ...MEAL_PLANNER, state: { recipeSearch: state.recipeSearch } }];
+  }
   if (state?.from === "meal-planner") return [MEAL_PLANNER];
   if (state?.from === "home") return [HOME];
   return [RECIPES];

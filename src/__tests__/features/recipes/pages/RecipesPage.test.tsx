@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "../../../utils/renderWithProviders";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter } from "react-router-dom";
 import RecipesPage from "../../../../features/recipes/pages/RecipesPage";
 import {
   createDefaultRecipeListFilters,
@@ -53,28 +53,6 @@ const renderPage = () =>
     </MemoryRouter>
   );
 
-function RecipeDetailLocationProbe() {
-  const location = useLocation();
-  return <p>state: {JSON.stringify(location.state)}</p>;
-}
-
-const renderPageWithMealSlot = () =>
-  renderWithProviders(
-    <MemoryRouter
-      initialEntries={[
-        {
-          pathname: "/recipes",
-          state: { mealSlot: { date: "2026-01-05", mealType: "dinner" } },
-        },
-      ]}
-    >
-      <Routes>
-        <Route path="/recipes" element={<RecipesPage />} />
-        <Route path="/recipes/:recipeId" element={<RecipeDetailLocationProbe />} />
-      </Routes>
-    </MemoryRouter>
-  );
-
 describe("RecipesPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -93,43 +71,8 @@ describe("RecipesPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows a banner and forwards the meal slot when arriving from a meal slot search link", async () => {
-    const expectedDateLabel = new Intl.DateTimeFormat("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    }).format(new Date(2026, 0, 5));
-
-    const user = userEvent.setup();
-    renderPageWithMealSlot();
-
-    await screen.findByText("Chicken Caesar Taco Salad");
-    expect(screen.getByText(`${expectedDateLabel} · Dinner`)).toBeInTheDocument();
-
-    await user.click(screen.getByText("Chicken Caesar Taco Salad"));
-
-    expect(
-      await screen.findByText(
-        `state: ${JSON.stringify({
-          from: "meal-planner",
-          mealSlot: { date: "2026-01-05", mealType: "dinner" },
-        })}`
-      )
-    ).toBeInTheDocument();
-  });
-
-  it("clears the meal slot banner without leaving the search page when Cancel is clicked", async () => {
-    const user = userEvent.setup();
-    renderPageWithMealSlot();
-
-    await screen.findByText("Chicken Caesar Taco Salad");
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
-
-    expect(screen.queryByText("Picking a recipe for", { exact: false })).not.toBeInTheDocument();
-    expect(screen.getByText("Chicken Caesar Taco Salad")).toBeInTheDocument();
-  });
+  // (The "Picking a recipe for…" banner was removed: a planner slot's recipe
+  // search now happens on the planner, in its recipe search card.)
 
   // Searching runs a moment after typing stops; the Search button (or Enter)
   // runs it straight away, which makes how to search clearer.

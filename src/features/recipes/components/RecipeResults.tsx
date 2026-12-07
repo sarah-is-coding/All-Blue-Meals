@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import type { MealType } from "../../meal-plans/types";
 import type { RecipeSummary } from "../types";
 import StarRating from "./StarRating";
 
@@ -12,8 +11,6 @@ type RecipeResultsProps = {
   currentPage: number;
   pageSize: number;
   onPageChange: (page: number) => void;
-  /** Set when picking a recipe for a planner slot; passed on to the recipe page. */
-  mealSlot?: { date: string; mealType: MealType };
   /** Called before opening a recipe, so the list can be restored on the way back. */
   onOpenRecipe: () => void;
   /** What to say when nothing matches. */
@@ -37,7 +34,6 @@ export default function RecipeResults({
   currentPage,
   pageSize,
   onPageChange,
-  mealSlot,
   onOpenRecipe,
   emptyMessage = "Try a different search or add your first recipe.",
 }: RecipeResultsProps) {
@@ -64,7 +60,6 @@ export default function RecipeResults({
                 <Link
                   className="recipe-card"
                   to={`/recipes/${recipe.id}`}
-                  state={mealSlot ? { from: "meal-planner", mealSlot } : undefined}
                   onClick={onOpenRecipe}
                 >
                   <div className="recipe-card__head">

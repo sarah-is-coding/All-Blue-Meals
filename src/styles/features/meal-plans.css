@@ -128,11 +128,17 @@
   color: var(--color-muted-soft);
 }
 
+/* A link-looking button: opens the recipe search card above Browse plans. */
 .meal-slot__search-link {
   justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--color-brand-dark);
+  cursor: pointer;
 }
 
 .meal-slot__search-link:hover {
@@ -1062,4 +1068,135 @@
   padding-top: 0.55rem;
   border-top: 1px solid var(--alpha-slate-33);
   margin-top: 0.3rem;
+}
+
+/* The planner's recipe search card (RecipePickerCard, above Browse plans):
+   the same card as Browse plans, with smaller results than the Recipes page. */
+.meal-planner-sidebar__recipe-search {
+  scroll-margin-top: 0.8rem;
+}
+
+.recipe-picker__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.recipe-picker__close {
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  margin: -0.5rem -0.5rem -0.5rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.recipe-picker__slot {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--color-ink-soft);
+}
+
+.recipe-picker__search {
+  min-height: 2.5rem;
+  border: 1px solid var(--alpha-slate-62);
+  border-radius: 0.7rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--color-white);
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+
+.recipe-picker__search:focus {
+  outline: none;
+  border-color: var(--alpha-brand-dark-78);
+  box-shadow: 0 0 0 3px var(--alpha-brand-20);
+}
+
+.recipe-picker__status {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--color-muted-soft);
+}
+
+.recipe-picker__list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: opacity 120ms ease;
+}
+
+.recipe-picker__list--updating {
+  opacity: 0.6;
+}
+
+.recipe-pick {
+  border: 1px solid var(--alpha-brand-20);
+  border-radius: 0.65rem;
+  background: var(--alpha-bg-241-88);
+}
+
+.recipe-pick--selected {
+  border-color: var(--color-brand);
+  box-shadow: inset 0 0 0 1px var(--color-brand);
+}
+
+.recipe-pick__select {
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.recipe-pick__select:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -2px;
+  border-radius: 0.65rem;
+}
+
+.recipe-pick__title {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.recipe-pick__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--color-muted-soft);
+}
+
+.recipe-pick__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0 0.7rem 0.6rem;
+}
+
+.recipe-picker__added {
+  margin: 0;
+}
+
+.recipe-picker__pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.recipe-picker__page-count {
+  font-size: 0.85rem;
+  color: var(--color-muted-soft);
 }

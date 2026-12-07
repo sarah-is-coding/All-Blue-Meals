@@ -1,5 +1,5 @@
 import { useMemo, useState, type DragEvent, type KeyboardEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   PLANNED_MEAL_DRAG_MIME_TYPE,
   MEAL_TYPE_OPTIONS,
@@ -22,8 +22,10 @@ type MealPlannerCalendarProps = {
   onMoveItem?: (itemId: string, plannedFor: string, mealType: MealType) => Promise<void>;
   onUpdateItemServings?: (itemId: string, servingsOverride: number | null) => Promise<void>;
   onRemoveItem?: (itemId: string) => Promise<void>;
+  /** Opens the recipe search card for a slot (its "Search recipes"). */
+  onSearchRecipes?: (date: string, mealType: MealType) => void;
   /** Picker mode (enabled by passing onSelectSlot): hides item management
-   *  UI and the "Search recipes" link, renders
+   *  UI and "Search recipes", renders
    *  existing items read-only, and makes each slot a selectable target
    *  instead of a drop zone. */
   selectedSlot?: { date: string; mealType: MealType } | null;
@@ -65,6 +67,7 @@ export default function MealPlannerCalendar({
   onMoveItem,
   onUpdateItemServings,
   onRemoveItem,
+  onSearchRecipes,
   selectedSlot = null,
   onSelectSlot,
 }: MealPlannerCalendarProps) {
@@ -339,14 +342,14 @@ export default function MealPlannerCalendar({
                         ))}
                       </ul>
                     )}
-                    {!isPickerMode ? (
-                      <Link
+                    {!isPickerMode && onSearchRecipes ? (
+                      <button
+                        type="button"
                         className="meal-slot__search-link"
-                        to="/recipes"
-                        state={{ mealSlot: { date: day.dateIso, mealType: option.value } }}
+                        onClick={() => onSearchRecipes(day.dateIso, option.value)}
                       >
                         Search recipes
-                      </Link>
+                      </button>
                     ) : null}
                   </section>
                 );

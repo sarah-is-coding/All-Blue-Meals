@@ -51,3 +51,29 @@ export type SavedMealPlan = {
 
 /** How copied or applied meals meet the meals already in the target dates. */
 export type CopyMode = "add" | "replace";
+
+/** A meal slot on the planner: a day and a meal. */
+export type MealSlot = { date: string; mealType: MealType };
+
+/**
+ * The planner's recipe search card: which slot it's finding a recipe for,
+ * and its search and page. Kept in the route state when a recipe is opened
+ * from it, so "Back to Meal Planner" reopens the card as it was.
+ */
+export type PlannerRecipeSearch = { slot: MealSlot; term: string; page: number };
+
+/** What the planner gives its recipe search card (the card itself is the
+ *  recipes feature's; src/app connects the two). */
+export type PlannerRecipeSearchCardProps = {
+  search: PlannerRecipeSearch;
+  /** "Tue, Dec 8 · Dinner" */
+  slotLabel: string;
+  onSearchChange: (term: string, page: number) => void;
+  /** Adds the recipe to the slot. */
+  onAdd: (recipeId: string) => void;
+  adding: boolean;
+  addError: string | null;
+  /** The recipe just added, for the confirmation. */
+  addedRecipeId: string | null;
+  onClose: () => void;
+};

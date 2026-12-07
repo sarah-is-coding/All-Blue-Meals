@@ -7,7 +7,6 @@ import {
   formatWeekRangeLabel,
   getWeekStartIso,
   shiftWeekStartIso,
-  toIsoDate,
 } from "../../../../lib/utils/dates";
 import { getWeekDays } from "../../../../features/meal-plans/utils/weekDays";
 import type { PlannedMeal } from "../../../../features/meal-plans/types";
@@ -59,27 +58,8 @@ describe("AddToPlanModal", () => {
     expect(screen.getByRole("button", { name: "Add recipe" })).toBeDisabled();
   });
 
-  it("scopes to the initial day's week and preselects that slot", async () => {
-    const farFutureDate = new Date();
-    farFutureDate.setDate(farFutureDate.getDate() + 30);
-    const initialDay = toIsoDate(farFutureDate);
-    const expectedWeekStartIso = getWeekStartIso(farFutureDate, 0);
-    const expectedDay = getWeekDays(expectedWeekStartIso).find(
-      (day) => day.dateIso === initialDay
-    );
-
-    renderModal({ initialDay, initialMealType: "breakfast" });
-
-    await waitFor(() => {
-      expect(mockListPlannedMealsForWeek).toHaveBeenCalledWith(expectedWeekStartIso);
-    });
-
-    const slot = screen.getByRole("button", {
-      name: `Breakfast on ${expectedDay?.fullLabel}`,
-    });
-    expect(slot).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Add recipe" })).toBeEnabled();
-  });
+  // (Opening on a given day's slot was removed with the planner's old
+  // "Search recipes" link; see MealPlansPage's recipe search card tests.)
 
   it("selects a slot, then confirms with the chosen day/meal and servings", async () => {
     const expectedWeekStartIso = shiftWeekStartIso(getWeekStartIso(new Date(), 0), 1);

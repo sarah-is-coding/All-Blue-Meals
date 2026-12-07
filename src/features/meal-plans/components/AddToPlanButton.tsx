@@ -16,22 +16,14 @@ type AddToPlanButtonProps = {
   recipeId: string;
   recipeTitle: string;
   recipeServings: number | null;
-  initialDay?: string;
-  initialMealType?: MealType;
 };
 
 /** Standalone "Add to plan" trigger for pages outside the meal planner
  *  (e.g. the recipe detail page). Opens the same weekly calendar used by
- *  the planner itself, scoped to the given day's week when arriving from
- *  a meal slot's "Search recipes" link, otherwise defaulting to *next*
- *  week since the current week is often already planned. */
-export default function AddToPlanButton({
-  recipeId,
-  recipeTitle,
-  recipeServings,
-  initialDay,
-  initialMealType,
-}: AddToPlanButtonProps) {
+ *  the planner itself, on *next* week since the current week is often
+ *  already planned. (Adding to a particular slot happens on the planner,
+ *  in its recipe search card.) */
+export default function AddToPlanButton({ recipeId, recipeTitle, recipeServings }: AddToPlanButtonProps) {
   const navigate = useNavigate();
   const { addItem } = useMealPlanActions();
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -79,8 +71,6 @@ export default function AddToPlanButton({
         <AddToPlanModal
           recipeTitle={recipeTitle}
           recipeServings={recipeServings}
-          initialDay={initialDay}
-          initialMealType={initialMealType}
           onCancel={() => setIsModalOpen(false)}
           onConfirm={handleConfirm}
           confirming={isAssigning}

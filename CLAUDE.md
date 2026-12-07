@@ -348,6 +348,11 @@ and `preferences → kroger` (the store picker on the Preferences page); `auth`,
 and `kroger` import no other feature. `src/lib` and `src/components`
 must not import from features or `src/app`.
 
+When a page needs a component from a feature its own feature may not
+import, the route in `src/app` joins them: the page takes the component as a
+prop (e.g. `src/app/pages/MealPlannerPage.tsx` gives the meal planner the
+recipes feature's `RecipePickerCard`, since meal-plans can't import recipes).
+
 If two features need the same generic helper (dates, quantities, …),
 put it in `src/lib/utils/` rather than importing it from another
 feature. Only extend `featureDependencies` for a genuine domain

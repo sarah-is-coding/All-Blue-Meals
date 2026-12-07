@@ -19,7 +19,7 @@ const RecipeCreatePage = lazy(() => import("../features/recipes/pages/RecipeCrea
 const RecipeImportPage = lazy(() => import("../features/recipes/pages/RecipeImportPage"));
 const RecipeGeneratePage = lazy(() => import("../features/recipes/pages/RecipeGeneratePage"));
 const RecipeDetailPage = lazy(() => import("../features/recipes/pages/RecipeDetailPage"));
-const MealPlansPage = lazy(() => import("../features/meal-plans/pages/MealPlansPage"));
+const MealPlannerPage = lazy(() => import("./pages/MealPlannerPage"));
 const SavedMealPlansPage = lazy(() => import("../features/meal-plans/pages/SavedMealPlansPage"));
 const GroceryPage = lazy(() => import("../features/grocery/pages/GroceryPage"));
 const PreferencesPage = lazy(() => import("../features/preferences/pages/PreferencesPage"));
@@ -120,7 +120,7 @@ export default function AppRouter({
           <Route path="recipes/import" element={<RecipeImportPage />} />
           <Route path="recipes/generate" element={<RecipeGeneratePage />} />
           <Route path="recipes/:recipeId" element={<RecipeDetailPage />} />
-          <Route path="meal-plans" element={<MealPlansPage />} />
+          <Route path="meal-plans" element={<MealPlannerPage />} />
           <Route path="saved-meal-plans" element={<SavedMealPlansPage />} />
           <Route path="grocery" element={<GroceryPage />} />
           <Route path="preferences" element={<PreferencesPage />} />
