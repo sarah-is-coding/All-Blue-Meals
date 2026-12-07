@@ -1,7 +1,6 @@
 import { Suspense, useEffect } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from "react-router-dom";
 import RoutePageLoading from "./RoutePageLoading";
-import AdSlot from "../../components/ads/AdSlot";
 import LoadingModal from "../../components/feedback/LoadingModal";
 import { useSignOut } from "../../features/auth/queries";
 import { clearRecipeListViewState } from "../../features/recipes/utils/recipeListViewState";
@@ -44,10 +43,6 @@ export default function AppWorkspaceLayout() {
       />
 
       <div className="workspace-layout">
-        <aside className="workspace-side workspace-side--left" aria-label="Sponsored">
-          <AdSlot size="skyscraper" label="Sponsored" />
-        </aside>
-
         <div className="workspace-main">
           <header className="workspace-topbar">
             <Link className="workspace-brand" to="/">
@@ -96,10 +91,6 @@ export default function AppWorkspaceLayout() {
             </div>
           </header>
 
-          <section className="workspace__header-sponsor" aria-label="Sponsored">
-            <AdSlot size="banner" label="Sponsored" />
-          </section>
-
           {signOut.error ? <p className="error workspace__error">{signOut.error.message}</p> : null}
 
           {/* Pages load their code on first visit (see AppRouter). The header
@@ -122,16 +113,7 @@ export default function AppWorkspaceLayout() {
               </NavLink>
             ))}
           </nav>
-
-          <footer className="workspace__sponsor">
-            <AdSlot size="leaderboard" label="Sponsored" className="ad-slot--desktop-only" />
-            <AdSlot size="banner" label="Sponsored" className="ad-slot--mobile-only" />
-          </footer>
         </div>
-
-        <aside className="workspace-side workspace-side--right" aria-label="Sponsored">
-          <AdSlot size="skyscraper" label="Sponsored" />
-        </aside>
       </div>
     </main>
   );

@@ -261,10 +261,6 @@
 }
 
 @media (min-width: 1400px) {
-  .workspace-layout {
-    grid-template-columns: 170px minmax(0, 1fr) 170px;
-    align-items: start;
-  }
 
   .workspace-side {
     display: flex;
