@@ -191,10 +191,10 @@
    "+N options", and a sale's old price on the second. */
 .kroger-match {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas:
-    "name price"
-    "details was";
+    "image name price"
+    "image details was";
   align-items: baseline;
   column-gap: 0.75rem;
   row-gap: 0.15rem;
@@ -204,6 +204,25 @@
   border-radius: 0.4rem;
   background: var(--color-white);
   font-size: 0.84rem;
+}
+
+/* Fixed size, so the list doesn't jump as photos load. */
+.kroger-match__image {
+  grid-area: image;
+  align-self: center;
+  display: block;
+  width: 2.75rem;
+  height: 2.75rem;
+  object-fit: contain;
+  border-radius: 0.35rem;
+}
+
+.kroger-match__image--none {
+  background: var(--alpha-slate-33);
+}
+
+.kroger-match--none .kroger-match__image {
+  display: none;
 }
 
 .kroger-match__name {
@@ -271,14 +290,46 @@
   color: var(--color-warning);
 }
 
-/* Becomes a button in K4 (choosing another product); styled as a chip now. */
+/* Opens and closes the item's options row (KrogerOptionsRow). A chip, with
+   a taller hit area than it looks for thumbs. */
 .kroger-match__more {
-  padding: 0.05rem 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.75rem;
+  padding: 0.1rem 0.6rem;
+  border: 0;
   border-radius: 999px;
   background: var(--alpha-brand-12);
+  font: inherit;
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--brand-dark);
+  cursor: pointer;
+}
+
+.kroger-match__more:hover,
+.kroger-match__more[aria-expanded="true"] {
+  background: var(--alpha-brand-24);
+}
+
+.kroger-match__more:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.kroger-match__chevron {
+  font-size: 0.7rem;
+}
+
+.kroger-match__picked {
+  font-weight: 700;
+  color: var(--brand-dark);
+}
+
+.kroger-match__quantity {
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .kroger-match__was {
@@ -290,9 +341,220 @@
 }
 
 .kroger-match--none {
-  display: block;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "name"
+    "details";
   border-left-style: dashed;
   border-left-color: var(--alpha-slate-62);
+}
+
+.kroger-match--none .kroger-match__name {
   font-style: italic;
   color: var(--color-muted-soft);
+}
+
+/* An item's other Kroger products (KrogerOptionsRow): search, a row of
+   cards that scrolls sideways, then quantity and Done. */
+.kroger-options {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0 0.72rem 0.6rem 2.42rem;
+  padding: 0.6rem;
+  border-radius: 0.6rem;
+  background: var(--color-white);
+  border: 1px solid var(--alpha-brand-20);
+}
+
+.kroger-options__search {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.kroger-options__search-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-muted-soft);
+}
+
+.kroger-options__search-input {
+  min-height: 2.5rem;
+  border: 1px solid var(--alpha-slate-62);
+  border-radius: 0.6rem;
+  padding: 0.45rem 0.7rem;
+  background: var(--color-white);
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+
+.kroger-options__search-input:focus {
+  outline: none;
+  border-color: var(--alpha-brand-dark-78);
+  box-shadow: 0 0 0 3px var(--alpha-brand-20);
+}
+
+.kroger-options__status {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-muted-soft);
+}
+
+/* Sideways, snapping one card at a time; the page itself never scrolls
+   sideways. */
+.kroger-options__list {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.1rem 0.1rem 0.4rem;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: 0.1rem;
+}
+
+.kroger-options__item {
+  flex: 0 0 8.5rem;
+  scroll-snap-align: start;
+}
+
+.kroger-option {
+  display: grid;
+  align-content: start;
+  gap: 0.2rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--alpha-slate-38);
+  border-radius: 0.6rem;
+  background: var(--color-white);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.kroger-option:hover {
+  border-color: var(--alpha-brand-dark-78);
+}
+
+.kroger-option:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.kroger-option--selected {
+  border-color: var(--color-brand);
+  box-shadow: inset 0 0 0 1px var(--color-brand);
+  background: var(--alpha-brand-12);
+}
+
+/* Fixed size, so cards don't jump as photos load. */
+.kroger-option__image {
+  display: block;
+  width: 4.5rem;
+  height: 4.5rem;
+  justify-self: center;
+  object-fit: contain;
+  border-radius: 0.4rem;
+}
+
+.kroger-option__image--none {
+  background: var(--alpha-slate-33);
+}
+
+/* Two lines at most. */
+.kroger-option__name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 600;
+}
+
+.kroger-option__size {
+  color: var(--color-muted-soft);
+}
+
+.kroger-option__price {
+  font-weight: 700;
+}
+
+.kroger-option__price--sale {
+  color: var(--color-brand);
+}
+
+.kroger-option .kroger-match__stock {
+  justify-self: start;
+}
+
+.kroger-option__check {
+  font-weight: 700;
+  color: var(--brand-dark);
+}
+
+.kroger-options__more {
+  flex: 0 0 4rem;
+  align-self: center;
+  font-size: 0.8rem;
+  color: var(--color-muted-soft);
+}
+
+/* After the last loaded card, when Kroger has more: point to search. */
+.kroger-options__end {
+  flex: 0 0 8.5rem;
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+  padding: 0.5rem;
+  border: 1px dashed var(--alpha-slate-62);
+  border-radius: 0.6rem;
+  font-size: 0.8rem;
+  color: var(--color-muted-soft);
+  scroll-snap-align: start;
+}
+
+.kroger-options__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.kroger-options__quantity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.kroger-options__quantity-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.kroger-options__step {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--alpha-brand-22);
+  border-radius: 999px;
+  background: var(--alpha-brand-12);
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--brand-dark);
+  cursor: pointer;
+}
+
+.kroger-options__step:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.kroger-options__quantity-value {
+  min-width: 1.5rem;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }

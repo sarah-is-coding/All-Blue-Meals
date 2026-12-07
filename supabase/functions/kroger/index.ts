@@ -20,7 +20,7 @@ import { getCallerId, publicKeyFrom } from "./caller.ts";
 import { adminAccessFrom, deleteConnection, getConnection, saveConnection, type AdminAccess } from "./connections.ts";
 import { createAppTokenProvider, KROGER_UNAVAILABLE, KrogerError } from "./krogerClient.ts";
 import { findStoresNear } from "./locations.ts";
-import { matchProducts } from "./products.ts";
+import { matchProducts, productOptionsPage } from "./products.ts";
 import { buildAuthorizeUrl, exchangeCode, parseRedirectUris } from "./oauth.ts";
 import { type KrogerRequest, parseKrogerRequest } from "./request.ts";
 import { encryptToken, importTokenKey } from "./tokenCrypto.ts";
@@ -58,6 +58,8 @@ async function handle(request: KrogerRequest, userId: string, setup: Setup): Pro
       return { stores: await findStoresNear(request.zipCode, setup.getAppToken) };
     case "products":
       return { matches: await matchProducts(request.locationId, request.items, setup.getAppToken) };
+    case "product-options":
+      return productOptionsPage(request.locationId, request.term, request.start, setup.getAppToken);
     case "authorize-url":
       return { url: buildAuthorizeUrl(setup.credentials.clientId, request.redirectUri, request.state) };
     case "connect": {

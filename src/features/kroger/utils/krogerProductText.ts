@@ -11,3 +11,10 @@ export function sizeLabel(product: Pick<KrogerProduct, "description" | "size">):
   if (!size) return "";
   return squash(product.description).includes(squash(size)) ? "" : size;
 }
+
+/** "+11 options"; past 49, "50+ options": Kroger's counts are loose
+ *  ("+476" for garlic) and the options row stops loading at about 50. */
+export function optionsLabel(others: number): string {
+  if (others >= 50) return "50+ options";
+  return `+${others} ${others === 1 ? "option" : "options"}`;
+}

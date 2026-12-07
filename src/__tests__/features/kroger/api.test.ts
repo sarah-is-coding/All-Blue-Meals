@@ -3,6 +3,7 @@ import {
   connectKroger,
   disconnectKroger,
   getKrogerConnection,
+  getKrogerProductOptions,
   getKrogerSignInUrl,
   matchKrogerProducts,
   searchKrogerStores,
@@ -77,6 +78,16 @@ describe("matchKrogerProducts", () => {
     });
     expect(invoke).toHaveBeenCalledWith("kroger", {
       body: { action: "products", locationId: "01400943", items: [{ key: "0", term: "butter" }] },
+    });
+  });
+});
+
+describe("getKrogerProductOptions", () => {
+  it("asks for one page of a term's products from a start", async () => {
+    answer({ options: [], total: 0 });
+    await expect(getKrogerProductOptions("01400943", "butter", 5)).resolves.toEqual({ options: [], total: 0 });
+    expect(invoke).toHaveBeenCalledWith("kroger", {
+      body: { action: "product-options", locationId: "01400943", term: "butter", start: 5 },
     });
   });
 });

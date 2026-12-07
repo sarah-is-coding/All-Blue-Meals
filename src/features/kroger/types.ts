@@ -24,6 +24,8 @@ export type KrogerProduct = {
   /** Whether it can be picked up or delivered from the store; null when
    *  Kroger doesn't say. */
   availableFor: { pickup: boolean; delivery: boolean } | null;
+  /** A small photo (Kroger's own URL), shown only in the options row. */
+  imageUrl: string | null;
 };
 
 export type KrogerStockLevel = "HIGH" | "LOW" | "TEMPORARILY_OUT_OF_STOCK";

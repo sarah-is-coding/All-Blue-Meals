@@ -12,7 +12,9 @@ export type KrogerRequest =
   | { action: "status" }
   | { action: "disconnect" }
   /** Match grocery items to products at a store. */
-  | { action: "products"; locationId: string; items: Array<{ key: string; term: string }> };
+  | { action: "products"; locationId: string; items: Array<{ key: string; term: string }> }
+  /** One page of a term's products, for the options row. */
+  | { action: "product-options"; locationId: string; term: string; start: number };
 
 export type ParsedKrogerRequest = KrogerRequest | { error: string };
 
@@ -73,6 +75,15 @@ export function parseKrogerRequest(body: unknown, allowedRedirectUris: readonly 
         items.push({ key, term });
       }
       return { action: "products", locationId, items };
+    }
+    case "product-options": {
+      const locationId = text(body.locationId);
+      if (!/^[A-Za-z0-9]{1,20}$/.test(locationId)) return { error: "Choose your Kroger store in Preferences first." };
+      const term = text(body.term).slice(0, 100);
+      if (term.length < 3) return { error: "Type at least 3 letters to search Kroger." };
+      const start = typeof body.start === "number" && Number.isInteger(body.start) ? body.start : -1;
+      if (start < 0 || start > 250) return { error: "There are no more options." };
+      return { action: "product-options", locationId, term, start };
     }
     default:
       return { error: "Unknown action." };

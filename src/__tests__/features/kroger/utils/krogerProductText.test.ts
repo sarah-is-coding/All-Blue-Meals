@@ -1,4 +1,4 @@
-import { sizeLabel } from "../../../../features/kroger/utils/krogerProductText";
+import { optionsLabel, sizeLabel } from "../../../../features/kroger/utils/krogerProductText";
 
 describe("sizeLabel", () => {
   it("shows the size when the name doesn't say it", () => {
@@ -12,5 +12,15 @@ describe("sizeLabel", () => {
 
   it("is empty without a size", () => {
     expect(sizeLabel({ description: "Bananas", size: "  " })).toBe("");
+  });
+});
+
+describe("optionsLabel", () => {
+  it("counts up to 49, then says 50+", () => {
+    expect(optionsLabel(1)).toBe("+1 option");
+    expect(optionsLabel(11)).toBe("+11 options");
+    expect(optionsLabel(49)).toBe("+49 options");
+    expect(optionsLabel(50)).toBe("50+ options");
+    expect(optionsLabel(476)).toBe("50+ options");
   });
 });

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import GroceryPage from "../../../../features/grocery/pages/GroceryPage";
@@ -15,6 +15,7 @@ vi.mock("../../../../features/grocery/api", () => ({
 
 vi.mock("../../../../features/kroger/api", () => ({
   matchKrogerProducts: vi.fn(),
+  getKrogerProductOptions: vi.fn(),
 }));
 
 // The saved-plan list searches saved plans and previews the picked one.
@@ -579,6 +580,7 @@ describe("GroceryPage — Kroger", () => {
     salePrice,
     stockLevel: "HIGH",
     availableFor: { pickup: true, delivery: true },
+  imageUrl: null,
   });
 
   beforeEach(() => {
@@ -609,7 +611,7 @@ describe("GroceryPage — Kroger", () => {
     await user.click(screen.getByRole("button", { name: "Sync with Kroger" }));
 
     expect(await screen.findByText("Mission Flour Tortillas", undefined, T)).toBeInTheDocument();
-    expect(screen.getByText("+5 options")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "+5 options" })).toBeInTheDocument();
     expect(screen.getByText("$4.99")).toBeInTheDocument();
     expect(matchKrogerProducts).toHaveBeenCalledWith("01400943", [
       { key: "0", term: "tortillas" },
@@ -681,10 +683,38 @@ describe("GroceryPage — Kroger", () => {
 
     expect(await screen.findByText("Mission Flour Tortillas", undefined, T)).toBeInTheDocument();
     expect(screen.queryByText("Out Of Stock Tortillas")).not.toBeInTheDocument();
-    expect(screen.getByText("First choice out of stock")).toBeInTheDocument();
+    expect(screen.getByText("Top match out of stock: showing next best")).toBeInTheDocument();
     expect(screen.getByText("Not available for pickup")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(
       "Estimated total $3.49 for 1 item at Kroger prices (1 not available right now)."
     );
+  });
+
+  it("walks picking another product: open the options, pick, change the quantity, and the total follows", async () => {
+    vi.mocked(matchKrogerProducts).mockResolvedValue({
+      "0": {
+        options: [product("Mission Flour Tortillas", 3.49), product("Guerrero Corn Tortillas", 2.0)],
+        total: 2,
+      },
+      "1": { options: [product("Kroger 80% Lean Ground Beef", 5.99)], total: 1 },
+    });
+    const user = userEvent.setup();
+    renderPage(undefined, WITH_STORE);
+    await build(user);
+    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+    expect(await screen.findByRole("status", undefined, T)).toHaveTextContent("Estimated total $9.48");
+
+    await user.click(screen.getByRole("button", { name: "+1 option" }));
+    const row = screen.getByRole("region", { name: "Kroger options for tortillas" });
+    await user.click(within(row).getByRole("button", { name: /Guerrero Corn Tortillas/ }));
+    await user.click(within(row).getByRole("button", { name: "One more" }));
+    await user.click(within(row).getByRole("button", { name: "Done" }));
+
+    expect(screen.queryByRole("region", { name: "Kroger options for tortillas" })).not.toBeInTheDocument();
+    expect(screen.getByText("Your pick")).toBeInTheDocument();
+    expect(screen.getByText("$4.00")).toBeInTheDocument();
+    expect(screen.getByText("2 × $2.00")).toBeInTheDocument();
+    // 2 × $2.00 + $5.99
+    expect(screen.getByRole("status")).toHaveTextContent("Estimated total $9.99 for 2 items");
   });
 });

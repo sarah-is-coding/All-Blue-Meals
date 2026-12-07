@@ -76,4 +76,22 @@ describe("parseKrogerRequest", () => {
       "error"
     );
   });
+
+  it("accepts a page of product options for a term from a start", () => {
+    expect(parse({ action: "product-options", locationId: "01400943", term: " butter ", start: 5 })).toEqual({
+      action: "product-options",
+      locationId: "01400943",
+      term: "butter",
+      start: 5,
+    });
+    expect(parse({ action: "product-options", locationId: "01400943", term: "ab", start: 0 })).toEqual({
+      error: "Type at least 3 letters to search Kroger.",
+    });
+    expect(parse({ action: "product-options", locationId: "01400943", term: "butter", start: 251 })).toHaveProperty(
+      "error"
+    );
+    expect(parse({ action: "product-options", locationId: "01400943", term: "butter", start: "5" })).toHaveProperty(
+      "error"
+    );
+  });
 });

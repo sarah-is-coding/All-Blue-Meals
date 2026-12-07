@@ -2,6 +2,7 @@ import {
   readAuthorizeUrlResponse,
   readConnectionResponse,
   readMatchesResponse,
+  readOptionsPageResponse,
   readStoresResponse,
 } from "../../../../features/kroger/utils/krogerResponses";
 
@@ -58,7 +59,7 @@ describe("readMatchesResponse", () => {
     regularPrice: 4.29,
     salePrice: null,
   };
-  const READ = { ...BUTTER, stockLevel: null, availableFor: null };
+  const READ = { ...BUTTER, stockLevel: null, availableFor: null, imageUrl: null };
 
   it("reads matches by key, dropping malformed products", () => {
     expect(
@@ -79,7 +80,7 @@ describe("readMatchesResponse", () => {
       })
     ).toEqual({
       a: {
-        options: [{ ...BUTTER, stockLevel: "LOW", availableFor: { pickup: true, delivery: false } }],
+        options: [{ ...BUTTER, stockLevel: "LOW", availableFor: { pickup: true, delivery: false }, imageUrl: null }],
         total: 1,
         searchedTerm: "parsley",
       },
@@ -94,5 +95,28 @@ describe("readMatchesResponse", () => {
 
   it.each([null, {}, { matches: [] }])("is empty for %j", (data) => {
     expect(readMatchesResponse(data)).toEqual({});
+  });
+});
+
+describe("readOptionsPageResponse", () => {
+  const PRODUCT = { productId: "1", upc: "0001", description: "Kroger Butter", brand: "", size: "" };
+
+  it("reads a page of products, keeping only Kroger's own photos", () => {
+    expect(
+      readOptionsPageResponse({
+        options: [
+          { ...PRODUCT, imageUrl: "https://www.kroger.com/product/images/medium/front/0001" },
+          { ...PRODUCT, productId: "2", imageUrl: "https://evil.example/x.jpg" },
+        ],
+        total: 30,
+      })
+    ).toMatchObject({
+      options: [{ imageUrl: "https://www.kroger.com/product/images/medium/front/0001" }, { imageUrl: null }],
+      total: 30,
+    });
+  });
+
+  it("is an empty page for anything else", () => {
+    expect(readOptionsPageResponse(null)).toEqual({ options: [], total: 0 });
   });
 });

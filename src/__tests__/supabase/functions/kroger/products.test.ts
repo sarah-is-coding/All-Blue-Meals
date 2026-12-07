@@ -4,6 +4,8 @@ import {
   fallbackTerms,
   mapProducts,
   matchProducts,
+  pickImageUrl,
+  productOptionsPage,
   singular,
 } from "../../../../../supabase/functions/kroger/products.ts";
 
@@ -39,6 +41,7 @@ describe("mapProducts", () => {
           salePrice: 3.99,
           stockLevel: "LOW",
           fulfillment: { instore: true, curbside: true, delivery: false, shiptohome: false },
+          imageUrl: null,
         },
       ],
       total: 37,
@@ -85,7 +88,7 @@ describe("matchProducts", () => {
     expect(url.pathname).toBe("/v1/products");
     expect(url.searchParams.get("filter.term")).toBe("butter");
     expect(url.searchParams.get("filter.locationId")).toBe("01400943");
-    expect(url.searchParams.get("filter.limit")).toBe("5");
+    expect(url.searchParams.get("filter.limit")).toBe("10");
   });
 
   it("skips terms Kroger can't search and keeps going when one search fails", async () => {
@@ -181,5 +184,59 @@ describe("matchProducts: retrying shorter terms", () => {
     const matches = await matchProducts("01400943", [{ key: "0", term: "flat-leaf parsley" }], getAppToken, found);
     expect(found).toHaveBeenCalledTimes(1);
     expect(matches["0"]?.searchedTerm).toBeUndefined();
+  });
+});
+
+describe("pickImageUrl", () => {
+  const image = (perspective: string, featured: boolean, size: string, url: string) => ({
+    perspective,
+    featured,
+    sizes: [{ size, url }],
+  });
+
+  it("takes the featured photo at a card size, preferring medium", () => {
+    expect(
+      pickImageUrl([
+        image("back", false, "medium", "https://www.kroger.com/back.jpg"),
+        {
+          perspective: "front",
+          featured: true,
+          sizes: [
+            { size: "xlarge", url: "https://www.kroger.com/xl.jpg" },
+            { size: "small", url: "https://www.kroger.com/small.jpg" },
+            { size: "medium", url: "https://www.kroger.com/medium.jpg" },
+          ],
+        },
+      ])
+    ).toBe("https://www.kroger.com/medium.jpg");
+  });
+
+  it("falls back to the front view, then any view, and a smaller size", () => {
+    expect(pickImageUrl([image("front", false, "thumbnail", "https://www.kroger.com/t.jpg")])).toBe(
+      "https://www.kroger.com/t.jpg"
+    );
+  });
+
+  it("passes on only Kroger's own https URLs", () => {
+    expect(pickImageUrl([image("front", true, "medium", "https://evil.example/x.jpg")])).toBeNull();
+    expect(pickImageUrl([image("front", true, "medium", "http://www.kroger.com/x.jpg")])).toBeNull();
+    expect(pickImageUrl([image("front", true, "xlarge", "https://www.kroger.com/x.jpg")])).toBeNull();
+    expect(pickImageUrl("nope")).toBeNull();
+  });
+});
+
+describe("productOptionsPage", () => {
+  it("loads the next page of a term's products at the store", async () => {
+    const products = Array.from({ length: 25 }, (_, i) => ({ ...BUTTER, productId: `p${i}` }));
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(answer(products, 40));
+
+    const page = await productOptionsPage("01400943", "butter", 10, () => Promise.resolve("tok"), fetchFn);
+
+    expect(page.options).toHaveLength(20);
+    expect(page.total).toBe(40);
+    const url = new URL(String(fetchFn.mock.calls[0]?.[0]));
+    expect(url.searchParams.get("filter.start")).toBe("10");
+    expect(url.searchParams.get("filter.limit")).toBe("20");
+    expect(url.searchParams.get("filter.term")).toBe("butter");
   });
 });

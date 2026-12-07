@@ -9,6 +9,7 @@ import {
   readAuthorizeUrlResponse,
   readConnectionResponse,
   readMatchesResponse,
+  readOptionsPageResponse,
   readStoresResponse,
 } from "./utils/krogerResponses";
 
@@ -51,4 +52,10 @@ export async function matchKrogerProducts(
   items: ReadonlyArray<{ key: string; term: string }>
 ): Promise<Record<string, KrogerMatch>> {
   return readMatchesResponse(await invokeKroger({ action: "products", locationId, items }));
+}
+
+/** One page of products for a term at the store, from `start` (the options
+ *  row: scrolling loads the next page; searching starts at 0). */
+export async function getKrogerProductOptions(locationId: string, term: string, start: number): Promise<KrogerMatch> {
+  return readOptionsPageResponse(await invokeKroger({ action: "product-options", locationId, term, start }));
 }

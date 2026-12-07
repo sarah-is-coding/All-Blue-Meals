@@ -7,6 +7,7 @@ Status: **In progress.** K1 (store picker) is built; see Progress.
 | Step | Status |
 |---|---|
 | Before K1 | Done 2026-12-06: Public app registered (Production), both P10 redirect URIs accepted (including `http://localhost`), three secrets set. No call limits or terms on ads, branding, or caching were seen on the app page; still unchecked |
+| K4a: options row | Done on `feature/kroger`; function deployed 2026-12-07. Sync asks Kroger for 10 products per item (still one call each); scrolling loads 20 at a time and stops at about 50, ending with "Not here? Search above"; counts over 49 read "50+ options" (Kroger's are loose: "+476" for garlic). Picks last for the open list (`useKrogerShopping`); remembering them is K4b |
 | Stock and fuller matches | Done 2026-12-07, function deployed. See D5 |
 | K3: Sync with Kroger | Done on `feature/kroger`; function deployed 2026-12-07. The `kroger_product_picks` table moved to K4: nothing is remembered until a user picks a product in the options row, and grocery items first need their ingredient id (they only carry the name today) |
 | K2: connect a Kroger account | Done on `feature/kroger`. Migration applied and function deployed 2026-12-07. Checked: `anon` and `authenticated` have no privileges on `kroger_connections` and the Data API refuses the browser key (401); `service_role` keeps access; advisors unchanged. Confirmed by hand 2026-12-07: a real Kroger account connected from localhost. PKCE not used: the code is exchanged on the server with the client secret, and `state` guards the callback (Kroger's PKCE support is unverified) |
@@ -60,13 +61,13 @@ dashboard in PR K1 and update this file.
 | P1 | **Kroger only shows for users who set it up.** Users without a store see a short, dismissible tip on the grocery page ("Shop at Kroger? Set up your store →") linking to `/preferences#kroger`. Dismissing it hides it on that device (`localStorage`, keyed by user id). |
 | P2 | **Users stay signed in to Kroger.** One sign-in, then sending just works. Preferences has a Disconnect button. If Kroger rejects the stored sign-in, the app says so and asks the user to connect again. |
 | P3 | **The top match is pre-picked**, shown with its price and "+N options". Tapping "+N options" toggles open a row under the item that **scrolls sideways** through the other products (cards with a small photo, name, size, price), loading more as the user nears the end. A search box in that row finds other products. Tapping a card picks it. (Changed 2026-12-07 from a bottom sheet listing options vertically, which took too much space.) |
-| P4 | **Quantity defaults to 1**, with − / + in the open options row. The chosen product and quantity are remembered per ingredient, so they're used automatically next time. |
+| P4 | **Quantity defaults to 1**, with − / + in the open options row. The card's price is for the quantity ("$9.00", with "2 × $4.50" below), and so is the estimated total. The chosen product and quantity are remembered per ingredient, so they're used automatically next time. |
 | P5 | **Pickup or delivery is a user preference** (default pickup), set next to the store. |
 | P6 | **Prices and an estimated total come only from Kroger** (the Products API for the chosen store). Sale price is shown when there is one. Items without a Kroger price are left out of the total, which says "plus N items without a price". Labelled "Estimated". |
 | P7 | **Every unticked item is sent.** Ticked items are left out of the cart, stay visible (greyed) with their match, and the button count follows the ticks. No "skip" control in the options row: ticking is how to skip. |
 | P8 | **Two buttons: "Sync with Kroger" and "Add to Kroger cart".** Sync matches the list and loads prices; nothing is searched until it's tapped. Add to cart sends the unticked, matched items. Changing the list (building a new one) clears the sync. |
 | P9 | **Product picking happens on the grocery page**, inline under the item (P3), not on a separate page. The list isn't saved, so a separate page would have to carry it and could lose it on Back. |
-| P11 | **Product photos only in the options row** (K4), not on the list's cards: a long list would load a photo per item on every sync, slow on phone data. Kroger's image URLs are shown directly (`loading="lazy"`, the smallest size that looks sharp), never stored, so the text-first storage rule holds. Kroger's terms on displaying images are still unchecked. |
+| P11 | **Product photos on each item's card and in the options row.** (Changed 2026-12-07: first planned for the options row only; the owner wanted them on the cards too.) Kroger's image URLs are shown directly with `loading="lazy"` and a fixed size, so a long list only downloads the photos scrolled into view and nothing jumps; they're never stored, so the text-first storage rule holds. Kroger's terms on displaying images are still unchecked. |
 | P10 | **Redirect URLs:** `https://www.allbluemeals.com/kroger/callback` and `http://localhost:5173/kroger/callback`. The bare `allbluemeals.com` redirects to www (see D3 in [the evaluation plan](../principles/evaluations/2026-11-24-plan.md)), so www is the address the browser is on. |
 
 ### D1: Storing Kroger sign-ins: a locked table, encrypted tokens
@@ -218,7 +219,7 @@ questions the docs couldn't:
   best match; low stock and unavailable products are labelled; unavailable
   ones are left out of the total and counted ("1 not available right now").
   Switching can change the kind of product (fresh Thai basil out of stock →
-  dried basil), so the card says "First choice out of stock" (decided
+  dried basil), so the card says "Top match out of stock: showing next best" (decided
   2026-12-07: switch and say so, rather than show the out-of-stock one).
 - **Long, specific names find nothing** ("flat-leaf parsley", "oyster
   mushrooms", "refrigerated three cheese tortellini"). Decision: when a name

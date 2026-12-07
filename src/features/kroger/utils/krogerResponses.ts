@@ -70,8 +70,22 @@ const toProduct = (value: unknown): KrogerProduct | null =>
         salePrice: priceOrNull(value.salePrice),
         stockLevel: isStockLevel(value.stockLevel) ? value.stockLevel : null,
         availableFor: availableFor(value.fulfillment),
+        // Only Kroger's own images are ever loaded.
+        imageUrl:
+          typeof value.imageUrl === "string" && value.imageUrl.startsWith("https://www.kroger.com/")
+            ? value.imageUrl
+            : null,
       }
     : null;
+
+/** One match ({ options, total, searchedTerm? }), or null when malformed. */
+function readMatch(raw: unknown): KrogerMatch | null {
+  if (!isRecord(raw) || !Array.isArray(raw.options)) return null;
+  const options = raw.options.map(toProduct).filter((product): product is KrogerProduct => product !== null);
+  const total = typeof raw.total === "number" && raw.total >= options.length ? raw.total : options.length;
+  const searchedTerm = typeof raw.searchedTerm === "string" && raw.searchedTerm ? raw.searchedTerm : undefined;
+  return searchedTerm ? { options, total, searchedTerm } : { options, total };
+}
 
 /** A `products` answer: matches by the keys sent; malformed products are
  *  left out, and a missing key means no match. */
@@ -79,11 +93,13 @@ export function readMatchesResponse(data: unknown): Record<string, KrogerMatch> 
   const matches = isRecord(data) && isRecord(data.matches) ? data.matches : {};
   const result: Record<string, KrogerMatch> = {};
   for (const [key, raw] of Object.entries(matches)) {
-    if (!isRecord(raw) || !Array.isArray(raw.options)) continue;
-    const options = raw.options.map(toProduct).filter((product): product is KrogerProduct => product !== null);
-    const total = typeof raw.total === "number" && raw.total >= options.length ? raw.total : options.length;
-    const searchedTerm = typeof raw.searchedTerm === "string" && raw.searchedTerm ? raw.searchedTerm : undefined;
-    result[key] = searchedTerm ? { options, total, searchedTerm } : { options, total };
+    const match = readMatch(raw);
+    if (match) result[key] = match;
   }
   return result;
+}
+
+/** A `product-options` answer: one page of products. */
+export function readOptionsPageResponse(data: unknown): KrogerMatch {
+  return readMatch(data) ?? { options: [], total: 0 };
 }

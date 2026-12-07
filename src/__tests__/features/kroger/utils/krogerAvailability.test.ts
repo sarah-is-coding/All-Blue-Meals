@@ -16,6 +16,7 @@ const product = (overrides: Partial<KrogerProduct> = {}): KrogerProduct => ({
   salePrice: null,
   stockLevel: "HIGH",
   availableFor: { pickup: true, delivery: true },
+  imageUrl: null,
   ...overrides,
 });
 
@@ -65,9 +66,9 @@ describe("switchedReason", () => {
     const out = product({ productId: "fresh", stockLevel: "TEMPORARILY_OUT_OF_STOCK" });
     const deliveryOnly = product({ productId: "d", availableFor: { pickup: false, delivery: true } });
     const ok = product({ productId: "dried" });
-    expect(switchedReason({ options: [out, ok], total: 2 }, "pickup")).toBe("First choice out of stock");
+    expect(switchedReason({ options: [out, ok], total: 2 }, "pickup")).toBe("Top match out of stock: showing next best");
     expect(switchedReason({ options: [deliveryOnly, ok], total: 2 }, "pickup")).toBe(
-      "First choice not available for pickup"
+      "Top match not available for pickup: showing next best"
     );
   });
 

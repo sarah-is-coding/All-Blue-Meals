@@ -4,8 +4,8 @@
 // so the page can say so.
 
 import type { KrogerFulfillment } from "../../../lib/preferences/types";
-import type { KrogerMatch, KrogerProduct } from "../types";
-import { availabilityOf, canBuy, chooseProduct } from "./krogerAvailability";
+import type { KrogerProduct } from "../types";
+import { availabilityOf, canBuy } from "./krogerAvailability";
 
 /** What the product costs now: the sale price when there is one. */
 export const priceOf = (product: KrogerProduct): number | null => product.salePrice ?? product.regularPrice;
@@ -25,18 +25,17 @@ export type KrogerEstimate = {
   unavailable: number;
 };
 
-/** The estimated total for these items' chosen products (quantity 1 each,
- *  P4). Items without a match aren't counted at all. */
-export function estimateTotal(
-  matches: ReadonlyArray<KrogerMatch | undefined>,
-  fulfillment: KrogerFulfillment
-): KrogerEstimate {
+/** One item's product and how many to buy. */
+export type KrogerLine = { product: KrogerProduct | null; quantity: number };
+
+/** The estimated total for these items' products, price × quantity (P4).
+ *  Items without a product aren't counted at all. */
+export function estimateTotal(lines: ReadonlyArray<KrogerLine>, fulfillment: KrogerFulfillment): KrogerEstimate {
   let cents = 0;
   let priced = 0;
   let unpriced = 0;
   let unavailable = 0;
-  for (const match of matches) {
-    const product = chooseProduct(match, fulfillment);
+  for (const { product, quantity } of lines) {
     if (!product) continue;
     if (!canBuy(availabilityOf(product, fulfillment))) {
       unavailable += 1;
@@ -45,7 +44,7 @@ export function estimateTotal(
     const price = priceOf(product);
     if (price === null) unpriced += 1;
     else {
-      cents += Math.round(price * 100);
+      cents += Math.round(price * 100) * quantity;
       priced += 1;
     }
   }

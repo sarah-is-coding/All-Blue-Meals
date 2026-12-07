@@ -49,6 +49,6 @@ export function switchedReason(match: KrogerMatch | undefined, fulfillment: Krog
   const chosen = chooseProduct(match, fulfillment);
   if (!first || !chosen || chosen === first) return null;
   return availabilityOf(first, fulfillment) === "out"
-    ? "First choice out of stock"
-    : `First choice not available for ${fulfillment}`;
+    ? "Top match out of stock: showing next best"
+    : `Top match not available for ${fulfillment}: showing next best`;
 }

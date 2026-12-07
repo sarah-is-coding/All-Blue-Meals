@@ -22,6 +22,8 @@ export type KrogerProduct = {
   /** How it can be bought from the store; null when Kroger doesn't say.
    *  `instore` only means the store sells it, not that it's in stock. */
   fulfillment: { instore: boolean; curbside: boolean; delivery: boolean; shiptohome: boolean } | null;
+  /** A small photo of the front (Kroger's own URL), or null. */
+  imageUrl: string | null;
 };
 
 export type StockLevel = "HIGH" | "LOW" | "TEMPORARILY_OUT_OF_STOCK";
@@ -38,7 +40,9 @@ export type KrogerMatch = {
   searchedTerm?: string;
 };
 
-export const OPTIONS_PER_ITEM = 5;
+/** Products per item on sync. Asking for 10 instead of 5 is still one call
+ *  per item; it just fills the options row's first view. */
+export const OPTIONS_PER_ITEM = 10;
 /** Searches in flight at once, so a long list doesn't burst Kroger. */
 const CONCURRENCY = 4;
 
@@ -49,6 +53,27 @@ const text = (value: unknown, max: number): string => (typeof value === "string"
 
 const price = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value * 100) / 100 : null;
+
+/** Photo sizes small enough for a list card, best first. */
+const IMAGE_SIZES = ["medium", "small", "thumbnail"];
+
+/**
+ * The front photo's URL at a card-sized size, from Kroger's `images`
+ * ([{ perspective, featured, sizes: [{ size, url }] }]). Only Kroger's own
+ * https URLs are passed on, so the app never loads an image from elsewhere.
+ */
+export function pickImageUrl(images: unknown): string | null {
+  if (!Array.isArray(images)) return null;
+  const views = images.filter(isRecord);
+  const view =
+    views.find((image) => image.featured === true) ?? views.find((image) => image.perspective === "front") ?? views[0];
+  const sizes = view && Array.isArray(view.sizes) ? view.sizes.filter(isRecord) : [];
+  for (const wanted of IMAGE_SIZES) {
+    const url = sizes.find((size) => size.size === wanted)?.url;
+    if (typeof url === "string" && url.startsWith("https://www.kroger.com/")) return url;
+  }
+  return null;
+}
 
 const toProduct = (value: unknown): KrogerProduct | null => {
   if (!isRecord(value)) return null;
@@ -81,16 +106,17 @@ const toProduct = (value: unknown): KrogerProduct | null => {
           shiptohome: ways.shiptohome === true,
         }
       : null,
+    imageUrl: pickImageUrl(value.images),
   };
 };
 
 /** One search's answer, checked: unusable products are dropped. */
-export function mapProducts(body: unknown): KrogerMatch {
+export function mapProducts(body: unknown, limit = OPTIONS_PER_ITEM): KrogerMatch {
   const data = isRecord(body) && Array.isArray(body.data) ? body.data : [];
   const options = data
     .map(toProduct)
     .filter((product): product is KrogerProduct => product !== null)
-    .slice(0, OPTIONS_PER_ITEM);
+    .slice(0, limit);
   const meta = isRecord(body) && isRecord(body.meta) ? body.meta : {};
   const pagination = isRecord(meta.pagination) ? meta.pagination : {};
   const total = typeof pagination.total === "number" && pagination.total >= options.length ? pagination.total : options.length;
@@ -190,4 +216,34 @@ export async function matchProducts(
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
   return results;
+}
+
+/** How many more options one page loads (the options row, K4). Kroger
+ *  allows 50; 20 keeps a page light while halving the calls of pages of 10. */
+export const OPTIONS_PAGE_SIZE = 20;
+
+/** Kroger won't page past this many results (the app stops well before). */
+export const MAX_OPTIONS_START = 250;
+
+/** One page of a term's products at the store, from `start`, for the
+ *  options row: scrolling loads the next page, searching starts at 0. */
+export async function productOptionsPage(
+  locationId: string,
+  term: string,
+  start: number,
+  getAppToken: () => Promise<string>,
+  fetchFn: typeof fetch = fetch
+): Promise<KrogerMatch> {
+  const body = await getWithAppToken(
+    "/products",
+    {
+      "filter.term": term.trim(),
+      "filter.locationId": locationId,
+      "filter.start": String(start),
+      "filter.limit": String(OPTIONS_PAGE_SIZE),
+    },
+    getAppToken,
+    fetchFn
+  );
+  return mapProducts(body, OPTIONS_PAGE_SIZE);
 }

@@ -1,14 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCurrentUserId } from "../../lib/auth/sessionContext";
 import {
   connectKroger,
   disconnectKroger,
   getKrogerConnection,
+  getKrogerProductOptions,
   getKrogerSignInUrl,
   matchKrogerProducts,
   searchKrogerStores,
 } from "./api";
-import type { KrogerConnection } from "./types";
+import type { KrogerConnection, KrogerMatch, KrogerProduct } from "./types";
 import { createSignInState, krogerCallbackUrl, savePendingSignIn } from "./utils/krogerSignIn";
 
 // The only module in kroger that talks to TanStack Query (see "Data loading"
@@ -21,6 +22,8 @@ export const krogerKeys = {
   connection: (userId: string) => [...krogerKeys.user(userId), "connection"] as const,
   products: (userId: string, locationId: string, terms: readonly string[]) =>
     [...krogerKeys.user(userId), "products", locationId, ...terms] as const,
+  options: (userId: string, locationId: string, term: string) =>
+    [...krogerKeys.user(userId), "options", locationId, term] as const,
 };
 
 /** Stores barely change, and every search counts against Kroger's daily call
@@ -141,5 +144,76 @@ export function useKrogerProductMatches(locationId: string | null, terms: readon
     /** Asks Kroger again (after an error, or to refresh prices), even if
      *  the matches are still fresh in the cache. */
     refresh: () => void query.refetch(),
+  };
+}
+
+/** Pages after the first load this many products (the function's page size). */
+const OPTIONS_PAGE_SIZE = 20;
+/**
+ * The options row stops loading after about this many products. Kroger's
+ * match counts are loose ("+476" for garlic), relevance falls off fast
+ * (garlic salt, garlic bread), and its fuzzy search can reorder between
+ * pages; past this, searching is the better tool.
+ */
+export const MAX_OPTIONS_LOADED = 50;
+
+/**
+ * A term's products at the store, a page at a time, for the options row:
+ * `loadMore` fetches the next page (the row calls it as the user scrolls
+ * near the end). When `firstPage` is given (the sync's matches for the
+ * item), it's used as page one instead of asking Kroger again.
+ */
+export function useKrogerProductOptions({
+  locationId,
+  term,
+  firstPage,
+  enabled,
+}: {
+  locationId: string | null;
+  term: string;
+  firstPage?: KrogerMatch;
+  enabled: boolean;
+}) {
+  const userId = useCurrentUserId();
+  const trimmed = term.trim();
+  const active = enabled && userId !== null && locationId !== null && trimmed.length >= 3;
+  const firstPageSize = firstPage ? firstPage.options.length : OPTIONS_PAGE_SIZE;
+  const query = useInfiniteQuery({
+    queryKey: krogerKeys.options(userId ?? "", locationId ?? "", trimmed),
+    queryFn: ({ pageParam }) => getKrogerProductOptions(locationId ?? "", trimmed, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, _pages, lastStart) => {
+      const next = lastStart + (lastStart === 0 ? firstPageSize : OPTIONS_PAGE_SIZE);
+      return lastPage.options.length > 0 && next < lastPage.total && next < MAX_OPTIONS_LOADED ? next : undefined;
+    },
+    initialData: firstPage ? { pages: [firstPage], pageParams: [0] } : undefined,
+    enabled: active,
+    staleTime: PRODUCTS_STALE_MS,
+  });
+
+  // Pages can overlap (Kroger's fuzzy search reorders between requests), so
+  // each product shows once.
+  const seen = new Set<string>();
+  const products: KrogerProduct[] = [];
+  for (const page of query.data?.pages ?? []) {
+    for (const product of page.options) {
+      if (seen.has(product.productId)) continue;
+      seen.add(product.productId);
+      products.push(product);
+    }
+  }
+
+  const total = query.data?.pages[query.data.pages.length - 1]?.total ?? 0;
+  return {
+    products: active ? products : [],
+    /** Kroger has more than the row loaded, but the row has stopped. */
+    stoppedEarly: active && !query.hasNextPage && total > products.length,
+    loading: active && query.isPending,
+    loadingMore: active && query.isFetchingNextPage,
+    hasMore: active && query.hasNextPage,
+    loadMore: () => {
+      if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
+    },
+    error: active && query.error ? query.error.message || "Couldn't load more Kroger products." : null,
   };
 }

@@ -4,6 +4,7 @@ import {
   useDisconnectKroger,
   useKrogerConnection,
   useKrogerProductMatches,
+  useKrogerProductOptions,
   useKrogerStoreSearch,
   useStartKrogerSignIn,
 } from "../../../features/kroger/queries";
@@ -17,12 +18,14 @@ vi.mock("../../../features/kroger/api", () => ({
   connectKroger: vi.fn(),
   disconnectKroger: vi.fn(),
   matchKrogerProducts: vi.fn(),
+  getKrogerProductOptions: vi.fn(),
 }));
 
 import {
   connectKroger,
   disconnectKroger,
   getKrogerConnection,
+  getKrogerProductOptions,
   getKrogerSignInUrl,
   matchKrogerProducts,
   searchKrogerStores,
@@ -118,6 +121,7 @@ describe("useKrogerProductMatches", () => {
         salePrice: null,
         stockLevel: null,
         availableFor: null,
+        imageUrl: null,
       },
     ],
     total: 4,
@@ -149,5 +153,81 @@ describe("useKrogerProductMatches", () => {
     await waitFor(() => expect(result.current.matches).toHaveLength(60));
     expect(result.current.truncated).toBe(true);
     expect(vi.mocked(matchKrogerProducts).mock.calls[0]?.[1]).toHaveLength(60);
+  });
+});
+
+describe("useKrogerProductOptions", () => {
+  const productNamed = (productId: string) => ({
+    productId,
+    upc: "1",
+    description: productId,
+    brand: "",
+    size: "",
+    regularPrice: 1,
+    salePrice: null,
+    stockLevel: null,
+    availableFor: null,
+    imageUrl: null,
+  });
+  const page = (ids: string[], total: number) => ({ options: ids.map(productNamed), total });
+
+  it("starts from the sync's matches and loads the next page after them", async () => {
+    vi.mocked(getKrogerProductOptions).mockResolvedValue(page(["e", "f", "a"], 20));
+    const { result } = renderHookWithProviders(() =>
+      useKrogerProductOptions({
+        locationId: "01400943",
+        term: "butter",
+        firstPage: page(["a", "b", "c", "d", "x"], 20),
+        enabled: true,
+      })
+    );
+
+    expect(result.current.products.map((p) => p.productId)).toEqual(["a", "b", "c", "d", "x"]);
+    expect(getKrogerProductOptions).not.toHaveBeenCalled();
+    expect(result.current.hasMore).toBe(true);
+
+    result.current.loadMore();
+
+    // Pages can overlap; each product shows once.
+    await waitFor(() => expect(result.current.products.map((p) => p.productId)).toEqual(["a", "b", "c", "d", "x", "e", "f"]));
+    expect(getKrogerProductOptions).toHaveBeenCalledWith("01400943", "butter", 5);
+  });
+
+  it("searches a typed term from the start, and stops when Kroger has no more", async () => {
+    vi.mocked(getKrogerProductOptions).mockResolvedValue(page(["s1", "s2"], 2));
+    const { result } = renderHookWithProviders(() =>
+      useKrogerProductOptions({ locationId: "01400943", term: "plugra", enabled: true })
+    );
+
+    await waitFor(() => expect(result.current.products).toHaveLength(2));
+    expect(getKrogerProductOptions).toHaveBeenCalledWith("01400943", "plugra", 0);
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it("doesn't search fewer than 3 letters", () => {
+    const { result } = renderHookWithProviders(() =>
+      useKrogerProductOptions({ locationId: "01400943", term: "pl", enabled: true })
+    );
+    expect(result.current.products).toEqual([]);
+    expect(getKrogerProductOptions).not.toHaveBeenCalled();
+  });
+
+  it("stops loading at about 50 products, saying Kroger has more", async () => {
+    const ids = (from: number, count: number) => Array.from({ length: count }, (_, i) => `p${from + i}`);
+    vi.mocked(getKrogerProductOptions)
+      .mockResolvedValueOnce(page(ids(10, 20), 476))
+      .mockResolvedValueOnce(page(ids(30, 20), 476));
+    const { result } = renderHookWithProviders(() =>
+      useKrogerProductOptions({ locationId: "01400943", term: "garlic", firstPage: page(ids(0, 10), 476), enabled: true })
+    );
+
+    result.current.loadMore();
+    await waitFor(() => expect(result.current.products).toHaveLength(30));
+    result.current.loadMore();
+    await waitFor(() => expect(result.current.products).toHaveLength(50));
+
+    expect(vi.mocked(getKrogerProductOptions).mock.calls.map((call) => call[2])).toEqual([10, 30]);
+    expect(result.current.hasMore).toBe(false);
+    expect(result.current.stoppedEarly).toBe(true);
   });
 });

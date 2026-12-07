@@ -6,11 +6,10 @@ import { opensSavedPlansTab } from "../../meal-plans/utils/savedPlansNavigation"
 import GroceryCalendarTab from "../components/GroceryCalendarTab";
 import GroceryListCard from "../components/GroceryListCard";
 import KrogerItemMatch from "../../kroger/components/KrogerItemMatch";
+import KrogerOptionsRow from "../../kroger/components/KrogerOptionsRow";
 import KrogerSetupTip from "../../kroger/components/KrogerSetupTip";
 import KrogerSyncBar from "../../kroger/components/KrogerSyncBar";
-import { useKrogerProductMatches } from "../../kroger/queries";
-import { estimateTotal } from "../../kroger/utils/krogerTotals";
-import { useKrogerSettings } from "../../../lib/preferences/useKrogerSettings";
+import { useKrogerShopping } from "../../kroger/hooks/useKrogerShopping";
 import { useGroceryList } from "../queries";
 import type { GrocerySource } from "../types";
 import { loadGroceryPicker, saveGroceryPicker } from "../utils/groceryViewState";
@@ -85,20 +84,10 @@ export default function GroceryPage() {
   };
 
   // ── Kroger (docs/kroger-integration.md) ───────────────────────────────────
-  // Users with a store can match the built list to Kroger products. Nothing
-  // is searched until they tap Sync, and a new build needs a new sync (P8).
-  const kroger = useKrogerSettings();
-  const [syncedBuild, setSyncedBuild] = useState<number | null>(null);
-  const krogerSynced = kroger.isSetUp && grocery.items !== null && syncedBuild === grocery.builtAt;
-  const krogerTerms = useMemo(() => grocery.items?.map((item) => item.ingredientName) ?? [], [grocery.items]);
-  const products = useKrogerProductMatches(kroger.store?.locationId ?? null, krogerTerms, krogerSynced);
-  // Ticked items aren't bought, so they're left out of the total (P7).
-  const estimate = products.matches
-    ? estimateTotal(
-        products.matches.filter((_, index) => !grocery.checked.has(index)),
-        kroger.fulfillment
-      )
-    : null;
+  // Users with a store can match the built list to Kroger products and pick
+  // others; ticked items are left out of the total (P7).
+  const itemNames = useMemo(() => grocery.items?.map((item) => item.ingredientName) ?? null, [grocery.items]);
+  const kroger = useKrogerShopping({ itemNames, checked: grocery.checked, builtAt: grocery.builtAt });
 
   const handleGenerate = () => {
     if (source !== null) grocery.build(source);
@@ -166,20 +155,52 @@ export default function GroceryPage() {
                 kroger.store ? (
                   <KrogerSyncBar
                     storeName={kroger.store.name}
-                    synced={krogerSynced}
-                    syncing={products.syncing}
-                    error={products.error}
-                    estimate={estimate}
-                    truncated={products.truncated}
-                    onSync={() => (krogerSynced ? products.refresh() : setSyncedBuild(grocery.builtAt))}
+                    synced={kroger.synced}
+                    syncing={kroger.syncing}
+                    error={kroger.error}
+                    estimate={kroger.estimate}
+                    truncated={kroger.truncated}
+                    onSync={kroger.sync}
                   />
                 ) : (
                   <KrogerSetupTip />
                 )
               }
               renderItemExtra={(index) => {
-                const match = products.matches?.[index];
-                return match ? <KrogerItemMatch match={match} fulfillment={kroger.fulfillment} /> : null;
+                const match = kroger.matchAt(index);
+                const item = grocery.items?.[index];
+                if (!match || !item || !kroger.store) return null;
+                const optionsId = `kroger-options-${index}`;
+                const open = kroger.openIndex === index;
+                const product = kroger.productAt(index);
+                return (
+                  <>
+                    <KrogerItemMatch
+                      match={match}
+                      product={product}
+                      picked={kroger.isPicked(index)}
+                      quantity={kroger.quantityAt(index)}
+                      fulfillment={kroger.fulfillment}
+                      optionsId={optionsId}
+                      optionsOpen={open}
+                      onToggleOptions={() => kroger.toggleOptions(index)}
+                    />
+                    {open ? (
+                      <KrogerOptionsRow
+                        id={optionsId}
+                        itemName={item.ingredientName}
+                        locationId={kroger.store.locationId}
+                        firstPage={match}
+                        fulfillment={kroger.fulfillment}
+                        selectedProductId={product?.productId ?? null}
+                        quantity={kroger.quantityAt(index)}
+                        onPick={(picked) => kroger.pick(index, picked)}
+                        onQuantityChange={(quantity) => kroger.setQuantity(index, quantity)}
+                        onClose={kroger.closeOptions}
+                      />
+                    ) : null}
+                  </>
+                );
               }}
             />
           </div>
