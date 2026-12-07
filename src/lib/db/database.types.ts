@@ -111,6 +111,28 @@ export type Database = {
           },
         ]
       }
+      kroger_connections: {
+        Row: {
+          connected_at: string
+          refresh_token_encrypted: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          connected_at?: string
+          refresh_token_encrypted: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          connected_at?: string
+          refresh_token_encrypted?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       planned_meals: {
         Row: {
           created_at: string

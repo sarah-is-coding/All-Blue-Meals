@@ -1,12 +1,29 @@
 import { waitFor } from "@testing-library/react";
-import { useKrogerStoreSearch } from "../../../features/kroger/queries";
+import {
+  useConnectKroger,
+  useDisconnectKroger,
+  useKrogerConnection,
+  useKrogerStoreSearch,
+  useStartKrogerSignIn,
+} from "../../../features/kroger/queries";
+import { readPendingSignIn } from "../../../features/kroger/utils/krogerSignIn";
 import { renderHookWithProviders } from "../../utils/renderWithProviders";
 
 vi.mock("../../../features/kroger/api", () => ({
   searchKrogerStores: vi.fn(),
+  getKrogerConnection: vi.fn(),
+  getKrogerSignInUrl: vi.fn(),
+  connectKroger: vi.fn(),
+  disconnectKroger: vi.fn(),
 }));
 
-import { searchKrogerStores } from "../../../features/kroger/api";
+import {
+  connectKroger,
+  disconnectKroger,
+  getKrogerConnection,
+  getKrogerSignInUrl,
+  searchKrogerStores,
+} from "../../../features/kroger/api";
 
 const HYDE_PARK = { locationId: "01400943", name: "Kroger Hyde Park", address: "" };
 
@@ -40,5 +57,47 @@ describe("useKrogerStoreSearch", () => {
 
     await waitFor(() => expect(result.current.error).toBe("Kroger isn't available right now."), { timeout: 3000 });
     expect(result.current.stores).toBeNull();
+  });
+});
+
+describe("Kroger account hooks", () => {
+  const CONNECTED = { connected: true, connectedAt: "2026-12-07T00:00:00Z" };
+
+  it("checks the connection, and caches what connecting and disconnecting confirm", async () => {
+    vi.mocked(getKrogerConnection).mockResolvedValue({ connected: false, connectedAt: null });
+    vi.mocked(connectKroger).mockResolvedValue(CONNECTED);
+    vi.mocked(disconnectKroger).mockResolvedValue({ connected: false, connectedAt: null });
+    const { result } = renderHookWithProviders(() => ({
+      status: useKrogerConnection(),
+      connect: useConnectKroger(),
+      disconnect: useDisconnectKroger(),
+    }));
+
+    await waitFor(() => expect(result.current.status.connection).toEqual({ connected: false, connectedAt: null }));
+
+    result.current.connect.mutate("code-1");
+    await waitFor(() => expect(result.current.status.connection).toEqual(CONNECTED));
+    expect(connectKroger).toHaveBeenCalledWith("code-1", `${window.location.origin}/kroger/callback`);
+
+    result.current.disconnect.mutate();
+    await waitFor(() => expect(result.current.status.connection?.connected).toBe(false));
+    expect(getKrogerConnection).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't check the connection when not shown", () => {
+    renderHookWithProviders(() => useKrogerConnection({ enabled: false }));
+    expect(getKrogerConnection).not.toHaveBeenCalled();
+  });
+
+  it("starting sign-in remembers a state and where to return, then gives Kroger's page", async () => {
+    vi.mocked(getKrogerSignInUrl).mockResolvedValue("https://api.kroger.com/v1/connect/oauth2/authorize");
+    const { result } = renderHookWithProviders(() => useStartKrogerSignIn());
+
+    result.current.mutate("/grocery");
+
+    await waitFor(() => expect(result.current.data).toBe("https://api.kroger.com/v1/connect/oauth2/authorize"));
+    const pending = readPendingSignIn();
+    expect(pending?.returnTo).toBe("/grocery");
+    expect(getKrogerSignInUrl).toHaveBeenCalledWith(`${window.location.origin}/kroger/callback`, pending?.state);
   });
 });

@@ -95,6 +95,8 @@ This codebase follows **modular programming** and **separation of concerns**. Av
     - `recipe_ingredients.recipe_id → recipes.user_id`
     - `recipe_notes.recipe_id → recipes.user_id`
     - `saved_plan_meals.saved_plan_id → saved_plans.user_id`
+- Server-only table: `kroger_connections` (each user's Kroger sign-in, encrypted)
+  - No client access at all, not even to the user's own row: grants revoked from `anon` and `authenticated`, and a deny policy per operation. Only the `kroger` Edge Function uses it, with the secret key, filtered by the caller's verified user id (see `principles/supabase-postgres.md` §1, "Server-only tables")
 - Shared catalog: `ingredients` and `ingredient_aliases` (no `user_id`)
   - Any authenticated user can read both and insert ingredients; no update/delete policies
   - Aliases are added only by migrations (seed/merge) or through `add_ingredient_alias`, which accepts only safe synonyms; clients can't insert them directly

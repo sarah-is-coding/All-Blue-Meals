@@ -1,4 +1,8 @@
-import { readStoresResponse } from "../../../../features/kroger/utils/krogerResponses";
+import {
+  readAuthorizeUrlResponse,
+  readConnectionResponse,
+  readStoresResponse,
+} from "../../../../features/kroger/utils/krogerResponses";
 
 describe("readStoresResponse", () => {
   it("reads the stores", () => {
@@ -17,5 +21,28 @@ describe("readStoresResponse", () => {
 
   it.each([null, "stores", {}, { stores: {} }])("is empty for %j", (data) => {
     expect(readStoresResponse(data)).toEqual([]);
+  });
+});
+
+describe("readConnectionResponse", () => {
+  it("reads a connection", () => {
+    expect(readConnectionResponse({ connected: true, connectedAt: "2026-12-07T00:00:00Z" })).toEqual({
+      connected: true,
+      connectedAt: "2026-12-07T00:00:00Z",
+    });
+  });
+
+  it.each([null, {}, { connected: "yes" }, { connected: false, connectedAt: "x" }])("reads %j as not connected", (data) => {
+    expect(readConnectionResponse(data)).toEqual({ connected: false, connectedAt: null });
+  });
+});
+
+describe("readAuthorizeUrlResponse", () => {
+  it("accepts only Kroger's own sign-in page", () => {
+    const url = "https://api.kroger.com/v1/connect/oauth2/authorize?client_id=x";
+    expect(readAuthorizeUrlResponse({ url })).toBe(url);
+    expect(() => readAuthorizeUrlResponse({ url: "https://evil.example/?api.kroger.com" })).toThrow();
+    expect(() => readAuthorizeUrlResponse({ url: "https://api.kroger.com.evil.example/" })).toThrow();
+    expect(() => readAuthorizeUrlResponse(null)).toThrow();
   });
 });

@@ -295,7 +295,7 @@ component → features/<feature>/queries.ts → features/<feature>/api.ts → Su
   import/generate); `ingredients/queries.ts` (search, create, categories,
   "is it new?" matches); `preferences/queries.ts`; `auth/queries.ts`
   (sign in/up/out, password reset); `grocery/queries.ts` (building a list);
-  `kroger/queries.ts` (finding Kroger stores). Saving the Kroger store and
+  `kroger/queries.ts` (finding Kroger stores; connecting a Kroger account). Saving the Kroger store and
   pickup/delivery is in `preferences/queries.ts`, since they're preferences.
   Recipe changes also refresh planner weeks, since the planner shows recipe
   titles/servings

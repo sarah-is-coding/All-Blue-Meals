@@ -1,4 +1,5 @@
 import { useState } from "react";
+import KrogerAccount from "../../kroger/components/KrogerAccount";
 import KrogerStorePicker from "../../kroger/components/KrogerStorePicker";
 import type { KrogerFulfillment, KrogerSettings } from "../../../lib/preferences/types";
 import { SAVE_KROGER_ERROR } from "../constants";
@@ -91,6 +92,8 @@ export default function KrogerSettingsSection({ kroger }: Props) {
             </div>
           </fieldset>
         ) : null}
+
+        {kroger.store ? <KrogerAccount returnTo="/preferences" /> : null}
 
         {save.isSuccess && !save.isPending ? (
           <p className="message kroger-settings__saved" role="status">

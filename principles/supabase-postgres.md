@@ -20,6 +20,17 @@ queries well.
   that belongs to someone else.
 - Child tables check ownership through the parent with `exists (select 1
   from recipes r where r.id = recipe_id and r.user_id = (select auth.uid()))`.
+- **Server-only tables** hold data that the user's own browser must not
+  read either (third-party refresh tokens). They revoke all grants from
+  `anon` and `authenticated`, enable RLS with one deny policy per
+  operation (`to authenticated using (false)` / `with check (false)`),
+  and are read and written only by an Edge Function using the secret key,
+  which filters every query by the caller's verified user id. Store
+  secrets in them encrypted, with the key in a function secret. Today:
+  `kroger_connections`. Supabase's linter treats RLS without policies as
+  intentional lock-down but asks for the intent to be explicit, hence the
+  deny policies ([lint 0008](https://supabase.github.io/splinter/0008_rls_enabled_no_policy);
+  [Hardening the Data API](https://supabase.com/docs/guides/database/hardening-data-api)).
 - Verify every policy change both ways: the owner can access their rows,
   and another user can't (AGENTS.md → Testing expectations). Run the
   Supabase security advisor (`get_advisors`) after schema changes.

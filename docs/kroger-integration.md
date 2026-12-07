@@ -7,6 +7,7 @@ Status: **In progress.** K1 (store picker) is built; see Progress.
 | Step | Status |
 |---|---|
 | Before K1 | Done 2026-12-06: Public app registered (Production), both P10 redirect URIs accepted (including `http://localhost`), three secrets set. No call limits or terms on ads, branding, or caching were seen on the app page; still unchecked |
+| K2: connect a Kroger account | Done on `feature/kroger`. Migration applied and function deployed 2026-12-07. Checked: `anon` and `authenticated` have no privileges on `kroger_connections` and the Data API refuses the browser key (401); `service_role` keeps access; advisors unchanged. PKCE not used: the code is exchanged on the server with the client secret, and `state` guards the callback (Kroger's PKCE support is unverified) |
 | K1: store picker | Done on `feature/kroger`. Migration applied to production and `kroger` function deployed 2026-12-06; advisors unchanged (no new items) |
 
 ## Summary

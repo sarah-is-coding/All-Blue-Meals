@@ -82,3 +82,41 @@
   font-size: 0.85rem;
   color: var(--color-muted-soft);
 }
+
+/* Kroger account (KrogerAccount): connect or disconnect. */
+.kroger-account {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.kroger-account__label {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-ink-strong);
+}
+
+.kroger-account__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.kroger-account__status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+/* The page Kroger sends the user back to after signing in. */
+.kroger-callback {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+.kroger-callback h1 {
+  margin: 0;
+  font-family: var(--font-display);
+}

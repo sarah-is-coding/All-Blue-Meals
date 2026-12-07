@@ -13,10 +13,13 @@ vi.mock("../../../../features/preferences/api", () => ({
 
 vi.mock("../../../../features/kroger/api", () => ({
   searchKrogerStores: vi.fn(),
+  getKrogerConnection: vi.fn(),
+  getKrogerSignInUrl: vi.fn(),
+  disconnectKroger: vi.fn(),
 }));
 
 import { getUserPreferences, saveKrogerSettings, saveUserPreferences } from "../../../../features/preferences/api";
-import { searchKrogerStores } from "../../../../features/kroger/api";
+import { getKrogerConnection, searchKrogerStores } from "../../../../features/kroger/api";
 
 const T = { timeout: 1500 };
 
@@ -127,6 +130,7 @@ describe("PreferencesPage — Kroger", () => {
 
   beforeEach(() => {
     vi.mocked(searchKrogerStores).mockResolvedValue([HYDE_PARK, OAKLEY]);
+    vi.mocked(getKrogerConnection).mockResolvedValue({ connected: false, connectedAt: null });
     vi.mocked(saveKrogerSettings).mockImplementation(async (_userId, kroger) => ({ ...DEFAULT_PREFERENCES, kroger }));
   });
 
@@ -152,6 +156,8 @@ describe("PreferencesPage — Kroger", () => {
     // The picker closes once a store is chosen.
     expect(screen.queryByLabelText("ZIP code")).not.toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Pickup" })).toBeChecked();
+    // With a store, the Kroger account can be connected.
+    expect(await screen.findByRole("button", { name: "Connect Kroger account" }, T)).toBeInTheDocument();
 
     await user.click(screen.getByRole("radio", { name: "Delivery" }));
     await waitFor(() => expect(screen.getByRole("radio", { name: "Delivery" })).toBeChecked(), T);

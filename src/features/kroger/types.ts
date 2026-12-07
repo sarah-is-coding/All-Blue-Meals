@@ -6,3 +6,11 @@ export type KrogerStoreOption = {
   /** One line: "3760 Paxton Ave, Cincinnati, OH 45209" (may be empty). */
   address: string;
 };
+
+/** Whether the user's Kroger account is connected (so items can be added
+ *  to their Kroger cart). The sign-in itself never leaves the server. */
+export type KrogerConnection = {
+  connected: boolean;
+  /** When they connected (ISO timestamp), or null. */
+  connectedAt: string | null;
+};

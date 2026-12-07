@@ -23,6 +23,7 @@ const MealPlansPage = lazy(() => import("../features/meal-plans/pages/MealPlansP
 const SavedMealPlansPage = lazy(() => import("../features/meal-plans/pages/SavedMealPlansPage"));
 const GroceryPage = lazy(() => import("../features/grocery/pages/GroceryPage"));
 const PreferencesPage = lazy(() => import("../features/preferences/pages/PreferencesPage"));
+const KrogerCallbackPage = lazy(() => import("../features/kroger/pages/KrogerCallbackPage"));
 
 // If the home page never reports in (e.g. it isn't the page that opened),
 // stop blocking the app with the sign-in modal after this long.
@@ -123,6 +124,7 @@ export default function AppRouter({
           <Route path="saved-meal-plans" element={<SavedMealPlansPage />} />
           <Route path="grocery" element={<GroceryPage />} />
           <Route path="preferences" element={<PreferencesPage />} />
+          <Route path="kroger/callback" element={<KrogerCallbackPage />} />
         </Route>
         <Route
           path="/auth"
