@@ -6,10 +6,12 @@ import {
   useKrogerProductMatches,
   useKrogerProductOptions,
   useKrogerStoreSearch,
+  useSaveKrogerPick,
   useStartKrogerSignIn,
+  useStartKrogerSync,
 } from "../../../features/kroger/queries";
 import { readPendingSignIn } from "../../../features/kroger/utils/krogerSignIn";
-import { renderHookWithProviders } from "../../utils/renderWithProviders";
+import { renderHookWithProviders, TEST_USER_ID } from "../../utils/renderWithProviders";
 
 vi.mock("../../../features/kroger/api", () => ({
   searchKrogerStores: vi.fn(),
@@ -19,6 +21,8 @@ vi.mock("../../../features/kroger/api", () => ({
   disconnectKroger: vi.fn(),
   matchKrogerProducts: vi.fn(),
   getKrogerProductOptions: vi.fn(),
+  listKrogerPicks: vi.fn(),
+  saveKrogerPick: vi.fn(),
 }));
 
 import {
@@ -27,7 +31,9 @@ import {
   getKrogerConnection,
   getKrogerProductOptions,
   getKrogerSignInUrl,
+  listKrogerPicks,
   matchKrogerProducts,
+  saveKrogerPick,
   searchKrogerStores,
 } from "../../../features/kroger/api";
 
@@ -128,26 +134,28 @@ describe("useKrogerProductMatches", () => {
   });
 
   it("matches nothing until asked", () => {
-    const { result } = renderHookWithProviders(() => useKrogerProductMatches("01400943", ["butter"], false));
+    const { result } = renderHookWithProviders(() => useKrogerProductMatches("01400943", [{ term: "butter" }], false));
     expect(result.current.matches).toBeNull();
     expect(matchKrogerProducts).not.toHaveBeenCalled();
   });
 
   it("sends the terms keyed by position and returns matches in order, filling gaps", async () => {
     vi.mocked(matchKrogerProducts).mockResolvedValue({ "0": match("Butter") });
-    const { result } = renderHookWithProviders(() => useKrogerProductMatches("01400943", ["butter", "saffron"], true));
+    const { result } = renderHookWithProviders(() =>
+      useKrogerProductMatches("01400943", [{ term: "butter" }, { term: "saffron", productId: "0001" }], true)
+    );
 
     await waitFor(() => expect(result.current.matches).not.toBeNull());
     expect(result.current.matches).toEqual([match("Butter"), { options: [], total: 0 }]);
     expect(matchKrogerProducts).toHaveBeenCalledWith("01400943", [
       { key: "0", term: "butter" },
-      { key: "1", term: "saffron" },
+      { key: "1", term: "saffron", productId: "0001" },
     ]);
   });
 
   it("matches only the first 60 items and says so", async () => {
     vi.mocked(matchKrogerProducts).mockResolvedValue({});
-    const terms = Array.from({ length: 61 }, (_, i) => `item ${i}`);
+    const terms = Array.from({ length: 61 }, (_, i) => ({ term: `item ${i}` }));
     const { result } = renderHookWithProviders(() => useKrogerProductMatches("01400943", terms, true));
 
     await waitFor(() => expect(result.current.matches).toHaveLength(60));
@@ -229,5 +237,37 @@ describe("useKrogerProductOptions", () => {
     expect(vi.mocked(getKrogerProductOptions).mock.calls.map((call) => call[2])).toEqual([10, 30]);
     expect(result.current.hasMore).toBe(false);
     expect(result.current.stoppedEarly).toBe(true);
+  });
+});
+
+describe("remembered picks", () => {
+  const PICK = {
+    ingredientId: "i-butter",
+    productId: "0001",
+    upc: "0001",
+    description: "Plugra Butter",
+    size: "8 oz",
+    quantity: 2,
+  };
+
+  it("starting a sync loads the user's picks for the list's ingredients", async () => {
+    vi.mocked(listKrogerPicks).mockResolvedValue([PICK]);
+    const { result } = renderHookWithProviders(() => useStartKrogerSync());
+
+    result.current.mutate(["i-butter", "i-flour"]);
+
+    await waitFor(() => expect(result.current.data).toEqual([PICK]));
+    expect(listKrogerPicks).toHaveBeenCalledWith(TEST_USER_ID, ["i-butter", "i-flour"]);
+  });
+
+  it("saves a pick for the user", async () => {
+    vi.mocked(saveKrogerPick).mockResolvedValue(PICK);
+    const { result } = renderHookWithProviders(() => useSaveKrogerPick());
+    const product = { productId: "0001", upc: "0001", description: "Plugra Butter", size: "8 oz" };
+
+    result.current.mutate({ ingredientId: "i-butter", product, quantity: 2 });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(saveKrogerPick).toHaveBeenCalledWith(TEST_USER_ID, "i-butter", product, 2);
   });
 });

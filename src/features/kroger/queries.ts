@@ -6,7 +6,9 @@ import {
   getKrogerConnection,
   getKrogerProductOptions,
   getKrogerSignInUrl,
+  listKrogerPicks,
   matchKrogerProducts,
+  saveKrogerPick,
   searchKrogerStores,
 } from "./api";
 import type { KrogerConnection, KrogerMatch, KrogerProduct } from "./types";
@@ -20,8 +22,9 @@ export const krogerKeys = {
   user: (userId: string) => [...krogerKeys.all, userId] as const,
   stores: (userId: string, zipCode: string) => [...krogerKeys.user(userId), "stores", zipCode] as const,
   connection: (userId: string) => [...krogerKeys.user(userId), "connection"] as const,
-  products: (userId: string, locationId: string, terms: readonly string[]) =>
-    [...krogerKeys.user(userId), "products", locationId, ...terms] as const,
+  /** By store and each item's term and remembered product ("" for none). */
+  products: (userId: string, locationId: string, items: readonly string[]) =>
+    [...krogerKeys.user(userId), "products", locationId, ...items] as const,
   options: (userId: string, locationId: string, term: string) =>
     [...krogerKeys.user(userId), "options", locationId, term] as const,
 };
@@ -113,21 +116,33 @@ const PRODUCTS_STALE_MS = 30 * 60 * 1000;
 /** The most items one sync matches (the kroger function's limit). */
 export const MAX_SYNC_ITEMS = 60;
 
+/** An item to match: its name, and the product the user picked for it
+ *  before, if any (looked up directly instead of searched). */
+export type KrogerSyncItem = { term: string; productId?: string };
+
 /**
- * Matches grocery items (by search term) to products at the store, once the
- * user taps Sync (`enabled`). Matches come back in the same order as
- * `terms`; only the first MAX_SYNC_ITEMS are matched.
+ * Matches grocery items to products at the store, once the user taps Sync
+ * (`enabled`). Matches come back in the same order as `items`; only the
+ * first MAX_SYNC_ITEMS are matched.
  */
-export function useKrogerProductMatches(locationId: string | null, terms: readonly string[], enabled: boolean) {
+export function useKrogerProductMatches(
+  locationId: string | null,
+  items: readonly KrogerSyncItem[],
+  enabled: boolean
+) {
   const userId = useCurrentUserId();
-  const synced = terms.slice(0, MAX_SYNC_ITEMS);
+  const synced = items.slice(0, MAX_SYNC_ITEMS);
   const active = enabled && userId !== null && locationId !== null && synced.length > 0;
   const query = useQuery({
-    queryKey: krogerKeys.products(userId ?? "", locationId ?? "", synced),
+    queryKey: krogerKeys.products(
+      userId ?? "",
+      locationId ?? "",
+      synced.map((item) => `${item.term}|${item.productId ?? ""}`)
+    ),
     queryFn: async () => {
       const byKey = await matchKrogerProducts(
         locationId ?? "",
-        synced.map((term, index) => ({ key: String(index), term }))
+        synced.map((item, index) => ({ key: String(index), ...item }))
       );
       return synced.map((_, index) => byKey[String(index)] ?? { options: [], total: 0 });
     },
@@ -140,7 +155,7 @@ export function useKrogerProductMatches(locationId: string | null, terms: readon
     syncing: active && query.isFetching,
     error: active && query.error ? query.error.message || "Couldn't match your list at Kroger. Try again." : null,
     /** True when the list is longer than one sync can match. */
-    truncated: terms.length > MAX_SYNC_ITEMS,
+    truncated: items.length > MAX_SYNC_ITEMS,
     /** Asks Kroger again (after an error, or to refresh prices), even if
      *  the matches are still fresh in the cache. */
     refresh: () => void query.refetch(),
@@ -216,4 +231,43 @@ export function useKrogerProductOptions({
     },
     error: active && query.error ? query.error.message || "Couldn't load more Kroger products." : null,
   };
+}
+
+/**
+ * Starting a sync: loads the user's remembered picks for the list's
+ * ingredients, which the sync then sends along (each looked up directly).
+ * A mutation because it's the first half of an action the user started
+ * (tapping Sync), and its result is a snapshot for that one sync: picks
+ * saved while the list is open apply on the page straight away, so the
+ * sync doesn't refetch Kroger for them.
+ */
+export function useStartKrogerSync() {
+  const userId = useCurrentUserId();
+  return useMutation({
+    mutationFn: (ingredientIds: readonly string[]) => {
+      if (!userId) throw new Error("Sign in to use Kroger.");
+      return listKrogerPicks(userId, ingredientIds);
+    },
+  });
+}
+
+/** Remembering a picked product (and how many) for an ingredient. Nothing
+ *  cached changes: the page already shows the pick, and the next sync
+ *  loads picks fresh (useStartKrogerSync). */
+export function useSaveKrogerPick() {
+  const userId = useCurrentUserId();
+  return useMutation({
+    mutationFn: ({
+      ingredientId,
+      product,
+      quantity,
+    }: {
+      ingredientId: string;
+      product: Pick<KrogerProduct, "productId" | "upc" | "description" | "size">;
+      quantity: number;
+    }) => {
+      if (!userId) throw new Error("Sign in to use Kroger.");
+      return saveKrogerPick(userId, ingredientId, product, quantity);
+    },
+  });
 }

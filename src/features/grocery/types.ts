@@ -14,6 +14,10 @@ export type GroceryItem = {
 
 /** An item produced by building the list. */
 export type GroceryItemDraft = {
+  /** The catalog ingredient (what a Kroger pick is remembered by); absent
+   *  for a line merged by name only, and on lists kept from before it was
+   *  added. */
+  ingredientId?: string;
   ingredientName: string;
   quantity: string;
   unit: string;

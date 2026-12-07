@@ -214,8 +214,10 @@ describe("mergeIngredients: catalog ingredients, units, water, substitutes", () 
       { ingredientId: "i-onion", ingredientName: "onion", quantity: "1", unit: "", category: "produce" },
       { ingredientId: "i-onion", ingredientName: "onions", quantity: "2", unit: "", category: "produce" },
     ]);
+    // Behavior change (Kroger K4b): items keep their catalog ingredient id,
+    // so a Kroger product pick can be remembered per ingredient.
     expect(result).toEqual([
-      { ingredientName: "onion", quantity: "3", unit: "", category: "produce", substitutes: [] },
+      { ingredientId: "i-onion", ingredientName: "onion", quantity: "3", unit: "", category: "produce", substitutes: [] },
     ]);
   });
 
@@ -319,9 +321,17 @@ describe("mergeIngredients: catalog ingredients, units, water, substitutes", () 
         substitutes: [avocado("1"), { ingredientId: "i-olive", ingredientName: "olive oil", quantity: "1", unit: "tbsp", category: "baking" }] },
       { ingredientId: "i-ghee", ingredientName: "ghee", quantity: "1", unit: "tbsp", category: "baking" },
     ]);
+    // Items keep their catalog ingredient id (Kroger K4b: picks by ingredient).
     expect(result).toEqual([
-      { ingredientName: "ghee", quantity: "1", unit: "tbsp", category: "baking", substitutes: [] },
-      { ingredientName: "olive oil", quantity: "3", unit: "tbsp", category: "baking", substitutes: ["avocado oil, 3 tbsp"] },
+      { ingredientId: "i-ghee", ingredientName: "ghee", quantity: "1", unit: "tbsp", category: "baking", substitutes: [] },
+      {
+        ingredientId: "i-olive",
+        ingredientName: "olive oil",
+        quantity: "3",
+        unit: "tbsp",
+        category: "baking",
+        substitutes: ["avocado oil, 3 tbsp"],
+      },
     ]);
   });
 

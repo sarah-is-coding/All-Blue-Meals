@@ -5,6 +5,7 @@ import {
   mapProducts,
   matchProducts,
   pickImageUrl,
+  productById,
   productOptionsPage,
   singular,
 } from "../../../../../supabase/functions/kroger/products.ts";
@@ -238,5 +239,42 @@ describe("productOptionsPage", () => {
     expect(url.searchParams.get("filter.start")).toBe("10");
     expect(url.searchParams.get("filter.limit")).toBe("20");
     expect(url.searchParams.get("filter.term")).toBe("butter");
+  });
+});
+
+describe("remembered picks", () => {
+  const getAppToken = () => Promise.resolve("tok");
+  const one = (product: unknown) => new Response(JSON.stringify({ data: product }));
+
+  it("looks a pick up by its id at the store", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(one(BUTTER));
+    await expect(productById("01400943", "0001111089308", getAppToken, fetchFn)).resolves.toMatchObject({
+      productId: "0001111089308",
+    });
+    const url = new URL(String(fetchFn.mock.calls[0]?.[0]));
+    expect(url.pathname).toBe("/v1/products/0001111089308");
+    expect(url.searchParams.get("filter.locationId")).toBe("01400943");
+  });
+
+  it("uses the pick instead of searching, marked as picked", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(one(BUTTER));
+    const matches = await matchProducts(
+      "01400943",
+      [{ key: "0", term: "butter", productId: "0001111089308" }],
+      getAppToken,
+      fetchFn
+    );
+    expect(matches["0"]).toMatchObject({ total: 1, picked: true });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to the name search when the store doesn't have the pick, and says so", async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response("{}", { status: 404 }))
+      .mockResolvedValueOnce(answer([BUTTER], 7));
+    const matches = await matchProducts("01400943", [{ key: "0", term: "butter", productId: "999" }], getAppToken, fetchFn);
+    expect(matches["0"]).toMatchObject({ total: 7, pickMissing: true });
+    expect(matches["0"]?.picked).toBeUndefined();
   });
 });

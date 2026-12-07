@@ -30,6 +30,12 @@ Every Kroger call goes through the `kroger` edge function
   sign-in this tab started (`utils/krogerSignIn.ts`, sessionStorage), sends
   it once, and returns to where the user started.
 
+Picks are remembered per catalog ingredient in `kroger_product_picks`
+(owner-only RLS): `listKrogerPicks` / `saveKrogerPick` in `api.ts`,
+`useStartKrogerSync` (loads them when Sync is tapped) and `useSaveKrogerPick`
+in `queries.ts`, tied together for the grocery page by
+`hooks/useKrogerShopping.ts`.
+
 The Kroger sign-in (refresh token) never reaches the browser: the function
 encrypts it and keeps it in the server-only `kroger_connections` table.
 

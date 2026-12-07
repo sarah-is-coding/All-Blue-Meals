@@ -70,6 +70,7 @@ const parseSource = (value: unknown): GrocerySource | null => {
 const parseItem = (value: unknown): GroceryItemDraft | null => {
   if (
     !isRecord(value) ||
+    !(value.ingredientId === undefined || isString(value.ingredientId)) ||
     !isString(value.ingredientName) ||
     !isString(value.quantity) ||
     !isString(value.unit) ||
@@ -80,6 +81,7 @@ const parseItem = (value: unknown): GroceryItemDraft | null => {
     return null;
   }
   return {
+    ...(isString(value.ingredientId) ? { ingredientId: value.ingredientId } : {}),
     ingredientName: value.ingredientName,
     quantity: value.quantity,
     unit: value.unit,

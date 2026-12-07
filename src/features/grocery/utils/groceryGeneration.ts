@@ -68,6 +68,7 @@ type Amount = { quantity: string; unit: string };
  */
 export function mergeIngredients(ingredients: ScaledIngredient[]): GroceryItemDraft[] {
   type Line = {
+    ingredientId: string | undefined;
     ingredientName: string;
     category: IngredientCategory | null;
     substitutes: ScaledIngredient[];
@@ -90,6 +91,7 @@ export function mergeIngredients(ingredients: ScaledIngredient[]): GroceryItemDr
     let line = lines.get(identity);
     if (!line) {
       line = {
+        ingredientId: ing.ingredientId || undefined,
         ingredientName: nameTrimmed,
         category: ing.category,
         substitutes: [],
@@ -145,6 +147,7 @@ export function mergeIngredients(ingredients: ScaledIngredient[]): GroceryItemDr
               unit: "",
             };
       return {
+        ...(line.ingredientId ? { ingredientId: line.ingredientId } : {}),
         ingredientName: line.ingredientName,
         quantity: amount.quantity,
         unit: amount.unit,

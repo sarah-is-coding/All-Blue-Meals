@@ -94,4 +94,17 @@ describe("parseKrogerRequest", () => {
       "error"
     );
   });
+
+  it("accepts a remembered product id with an item, digits only", () => {
+    expect(
+      parse({ action: "products", locationId: "01400943", items: [{ key: "0", term: "butter", productId: "0001111089308" }] })
+    ).toEqual({
+      action: "products",
+      locationId: "01400943",
+      items: [{ key: "0", term: "butter", productId: "0001111089308" }],
+    });
+    expect(
+      parse({ action: "products", locationId: "01400943", items: [{ key: "0", term: "butter", productId: "../x" }] })
+    ).toHaveProperty("error");
+  });
 });

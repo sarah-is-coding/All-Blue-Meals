@@ -1,88 +1,135 @@
 import { useMemo, useState } from "react";
 import { useKrogerSettings } from "../../../lib/preferences/useKrogerSettings";
-import { useKrogerProductMatches } from "../queries";
-import type { KrogerProduct } from "../types";
+import { useKrogerProductMatches, useSaveKrogerPick, useStartKrogerSync, type KrogerSyncItem } from "../queries";
+import type { KrogerPick, KrogerProduct } from "../types";
 import { chooseProduct } from "../utils/krogerAvailability";
 import { estimateTotal, type KrogerLine } from "../utils/krogerTotals";
 
-type Picks = {
-  /** The build these picks belong to; a new build starts with none. */
+/** A grocery item as Kroger needs it. */
+export type KrogerShoppingItem = { name: string; ingredientId?: string };
+
+/** One sync of one build: the remembered picks it was started with. */
+type SyncRequest = { builtAt: number; picks: ReadonlyMap<string, KrogerPick> };
+
+/** Picks made on this page, for one build; a new build starts with none. */
+type LocalPicks = {
   builtAt: number;
   products: Record<number, KrogerProduct>;
   quantities: Record<number, number>;
 };
 
-const NO_PICKS: Picks = { builtAt: 0, products: {}, quantities: {} };
+const NO_LOCAL: LocalPicks = { builtAt: 0, products: {}, quantities: {} };
 
 export const MAX_QUANTITY = 99;
 
 /**
  * Everything the grocery page needs to shop a built list at Kroger
- * (docs/kroger-integration.md): syncing (nothing is searched until asked,
- * and a new build needs a new sync, P8), each item's product (the user's
- * pick, else Kroger's best match that can be bought now), quantities
- * (default 1, P4), which item's options row is open, and the estimated total
- * of the unticked items (P6, P7).
- *
- * Picks last for this list on this page; remembering them across lists is
- * the next step (K4b).
+ * (docs/kroger-integration.md):
+ * - Sync: nothing is searched until asked, and a new build needs a new sync
+ *   (P8). Starting a sync loads the user's remembered picks first; those
+ *   items are looked up directly instead of searched (K4).
+ * - Each item's product: the user's pick (made now, or remembered), else
+ *   Kroger's best match that can be bought now; and its quantity (default
+ *   1, or the remembered one, P4). Picks and quantity changes are saved for
+ *   next time as they're made.
+ * - Which item's options row is open, and the estimated total of the
+ *   unticked items (P6, P7).
  */
 export function useKrogerShopping({
-  itemNames,
+  items,
   checked,
   builtAt,
 }: {
-  itemNames: readonly string[] | null;
+  items: readonly KrogerShoppingItem[] | null;
   checked: ReadonlySet<number>;
   builtAt: number;
 }) {
   const settings = useKrogerSettings();
-  const [syncedBuild, setSyncedBuild] = useState<number | null>(null);
-  const synced = settings.isSetUp && itemNames !== null && syncedBuild === builtAt;
-  const terms = useMemo(() => itemNames ?? [], [itemNames]);
-  const matches = useKrogerProductMatches(settings.store?.locationId ?? null, terms, synced);
+  const startSync = useStartKrogerSync();
+  const savePick = useSaveKrogerPick();
 
-  const [picksState, setPicks] = useState<Picks>(NO_PICKS);
-  const picks = picksState.builtAt === builtAt ? picksState : { ...NO_PICKS, builtAt };
+  const [request, setRequest] = useState<SyncRequest | null>(null);
+  const current = request?.builtAt === builtAt ? request : null;
+  const synced = settings.isSetUp && items !== null && current !== null;
+
+  const syncItems = useMemo<KrogerSyncItem[]>(
+    () =>
+      (items ?? []).map((item) => {
+        const productId = item.ingredientId ? current?.picks.get(item.ingredientId)?.productId : undefined;
+        return productId ? { term: item.name, productId } : { term: item.name };
+      }),
+    [items, current]
+  );
+  const matches = useKrogerProductMatches(settings.store?.locationId ?? null, syncItems, synced);
+
+  const [localState, setLocal] = useState<LocalPicks>(NO_LOCAL);
+  const local = localState.builtAt === builtAt ? localState : { ...NO_LOCAL, builtAt };
   const [openState, setOpen] = useState<{ builtAt: number; index: number } | null>(null);
   const openIndex = openState?.builtAt === builtAt ? openState.index : null;
 
+  const ingredientAt = (index: number) => items?.[index]?.ingredientId;
+  const rememberedAt = (index: number): KrogerPick | undefined => {
+    const id = ingredientAt(index);
+    return id ? current?.picks.get(id) : undefined;
+  };
+
   const productAt = (index: number): KrogerProduct | null =>
-    picks.products[index] ?? chooseProduct(matches.matches?.[index], settings.fulfillment);
-  const quantityAt = (index: number): number => picks.quantities[index] ?? 1;
+    local.products[index] ?? chooseProduct(matches.matches?.[index], settings.fulfillment);
+  const quantityAt = (index: number): number => local.quantities[index] ?? rememberedAt(index)?.quantity ?? 1;
 
   const lines: KrogerLine[] = (matches.matches ?? []).flatMap((_, index) =>
     checked.has(index) ? [] : [{ product: productAt(index), quantity: quantityAt(index) }]
   );
 
-  const updatePicks = (change: (current: Picks) => Picks) =>
-    setPicks((previous) => change(previous.builtAt === builtAt ? previous : { ...NO_PICKS, builtAt }));
+  const updateLocal = (change: (state: LocalPicks) => LocalPicks) =>
+    setLocal((previous) => change(previous.builtAt === builtAt ? previous : { ...NO_LOCAL, builtAt }));
+
+  /** Saves the item's product and quantity for next time (if it's a
+   *  catalog ingredient). A failed save leaves the pick on this list. */
+  const remember = (index: number, product: KrogerProduct, quantity: number) => {
+    const ingredientId = ingredientAt(index);
+    if (ingredientId) savePick.mutate({ ingredientId, product, quantity });
+  };
 
   return {
     store: settings.store,
     fulfillment: settings.fulfillment,
     synced,
-    syncing: matches.syncing,
-    error: matches.error,
+    syncing: startSync.isPending || matches.syncing,
+    error: startSync.error?.message || matches.error,
+    /** Shown when a pick couldn't be saved for next time. */
+    saveError: savePick.error ? savePick.error.message : null,
     truncated: matches.truncated,
     estimate: matches.matches ? estimateTotal(lines, settings.fulfillment) : null,
-    /** Sync this list, or refresh it once synced. */
-    sync: () => (synced ? matches.refresh() : setSyncedBuild(builtAt)),
+    /** Sync this list (loading remembered picks first), or refresh it. */
+    sync: () => {
+      if (synced) {
+        matches.refresh();
+        return;
+      }
+      const ingredientIds = [...new Set((items ?? []).flatMap((item) => (item.ingredientId ? [item.ingredientId] : [])))];
+      startSync.mutate(ingredientIds, {
+        onSuccess: (picks) => setRequest({ builtAt, picks: new Map(picks.map((pick) => [pick.ingredientId, pick])) }),
+      });
+    },
     matchAt: (index: number) => matches.matches?.[index],
     productAt,
     quantityAt,
-    /** Whether the user picked this item's product themselves. */
-    isPicked: (index: number) => index in picks.products,
+    /** The user picked this item's product (now, or remembered). */
+    isPicked: (index: number) => index in local.products || matches.matches?.[index]?.picked === true,
     openIndex,
     /** Opens one item's options row (closing any other), or closes it. */
     toggleOptions: (index: number) => setOpen(openIndex === index ? null : { builtAt, index }),
     closeOptions: () => setOpen(null),
-    pick: (index: number, product: KrogerProduct) =>
-      updatePicks((current) => ({ ...current, products: { ...current.products, [index]: product } })),
-    setQuantity: (index: number, quantity: number) =>
-      updatePicks((current) => ({
-        ...current,
-        quantities: { ...current.quantities, [index]: Math.min(Math.max(Math.round(quantity), 1), MAX_QUANTITY) },
-      })),
+    pick: (index: number, product: KrogerProduct) => {
+      updateLocal((state) => ({ ...state, products: { ...state.products, [index]: product } }));
+      remember(index, product, quantityAt(index));
+    },
+    setQuantity: (index: number, quantity: number) => {
+      const next = Math.min(Math.max(Math.round(quantity), 1), MAX_QUANTITY);
+      updateLocal((state) => ({ ...state, quantities: { ...state.quantities, [index]: next } }));
+      const product = productAt(index);
+      if (product) remember(index, product, next);
+    },
   };
 }

@@ -12,13 +12,25 @@ type Props = {
   estimate: KrogerEstimate | null;
   /** The list is longer than one sync can match. */
   truncated: boolean;
+  /** Something worth saying that isn't a sync error (e.g. a pick that
+   *  couldn't be saved for next time). */
+  notice?: string | null;
   /** Sync the list, or once synced, refresh it (or try again after an error). */
   onSync: () => void;
 };
 
 /** The Kroger line above a grocery list: the store, Sync, and the estimated
  *  total once synced (docs/kroger-integration.md, P6 and P8). */
-export default function KrogerSyncBar({ storeName, synced, syncing, error, estimate, truncated, onSync }: Props) {
+export default function KrogerSyncBar({
+  storeName,
+  synced,
+  syncing,
+  error,
+  estimate,
+  truncated,
+  notice = null,
+  onSync,
+}: Props) {
   return (
     <div className="kroger-sync">
       <div className="kroger-sync__row">
@@ -56,6 +68,11 @@ export default function KrogerSyncBar({ storeName, synced, syncing, error, estim
       {error ? (
         <p className="error" role="alert">
           {error}
+        </p>
+      ) : null}
+      {notice ? (
+        <p className="kroger-sync__note" role="alert">
+          {notice}
         </p>
       ) : null}
     </div>

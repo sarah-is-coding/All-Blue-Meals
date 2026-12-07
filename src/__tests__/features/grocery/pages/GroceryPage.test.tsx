@@ -6,7 +6,7 @@ import type { GroceryItemDraft } from "../../../../features/grocery/types";
 import type { SavedMealPlan } from "../../../../features/meal-plans/types";
 import type { UserPreferences } from "../../../../lib/preferences/types";
 import { getWeekEndIso, getWeekStartIso, shiftWeekStartIso, toIsoDate } from "../../../../lib/utils/dates";
-import { renderWithProviders } from "../../../utils/renderWithProviders";
+import { renderWithProviders, TEST_USER_ID } from "../../../utils/renderWithProviders";
 
 vi.mock("../../../../features/grocery/api", () => ({
   buildGroceryItemsForRange: vi.fn(),
@@ -16,6 +16,8 @@ vi.mock("../../../../features/grocery/api", () => ({
 vi.mock("../../../../features/kroger/api", () => ({
   matchKrogerProducts: vi.fn(),
   getKrogerProductOptions: vi.fn(),
+  listKrogerPicks: vi.fn(),
+  saveKrogerPick: vi.fn(),
 }));
 
 // The saved-plan list searches saved plans and previews the picked one.
@@ -56,7 +58,7 @@ import {
   searchSavedMealPlans,
 } from "../../../../features/meal-plans/api";
 import type { PlannedMeal } from "../../../../features/meal-plans/types";
-import { matchKrogerProducts } from "../../../../features/kroger/api";
+import { listKrogerPicks, matchKrogerProducts, saveKrogerPick } from "../../../../features/kroger/api";
 import type { KrogerProduct } from "../../../../features/kroger/types";
 
 const T = { timeout: 1500 };
@@ -584,6 +586,15 @@ describe("GroceryPage — Kroger", () => {
   });
 
   beforeEach(() => {
+    vi.mocked(listKrogerPicks).mockResolvedValue([]);
+    vi.mocked(saveKrogerPick).mockImplementation(async (_userId, ingredientId, product, quantity) => ({
+      ingredientId,
+      productId: product.productId,
+      upc: product.upc,
+      description: product.description,
+      size: product.size,
+      quantity,
+    }));
     // RANGE_ITEMS are sorted by category: tortillas (bakery) then ground beef (meat).
     vi.mocked(matchKrogerProducts).mockResolvedValue({
       "0": { options: [product("Mission Flour Tortillas", 3.49)], total: 6 },
@@ -716,5 +727,48 @@ describe("GroceryPage — Kroger", () => {
     expect(screen.getByText("2 × $2.00")).toBeInTheDocument();
     // 2 × $2.00 + $5.99
     expect(screen.getByRole("status")).toHaveTextContent("Estimated total $9.99 for 2 items");
+  });
+
+  it("remembers picks: saved as they're made, and the next sync looks them up instead of searching", async () => {
+    vi.mocked(buildGroceryItemsForRange).mockResolvedValue([
+      { ...RANGE_ITEMS[0]!, ingredientId: "i-tortillas" },
+      { ...RANGE_ITEMS[1]!, ingredientId: "i-beef" },
+    ]);
+    vi.mocked(listKrogerPicks).mockResolvedValue([
+      { ingredientId: "i-beef", productId: "0002", upc: "0002", description: "Grass-fed Beef", size: "1 lb", quantity: 2 },
+    ]);
+    vi.mocked(matchKrogerProducts).mockResolvedValue({
+      "0": {
+        options: [product("Mission Flour Tortillas", 3.49), product("Guerrero Corn Tortillas", 2.0)],
+        total: 2,
+      },
+      "1": { options: [product("Grass-fed Beef", 7.0)], total: 1, picked: true },
+    });
+    const user = userEvent.setup();
+    renderPage(undefined, WITH_STORE);
+    await build(user);
+    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+
+    // The remembered beef is looked up by its product, with its quantity.
+    expect(await screen.findByText("Grass-fed Beef", undefined, T)).toBeInTheDocument();
+    expect(listKrogerPicks).toHaveBeenCalledWith(TEST_USER_ID, ["i-tortillas", "i-beef"]);
+    expect(matchKrogerProducts).toHaveBeenCalledWith("01400943", [
+      { key: "0", term: "tortillas" },
+      { key: "1", term: "ground beef", productId: "0002" },
+    ]);
+    expect(screen.getByText("2 × $7.00")).toBeInTheDocument();
+    expect(screen.getByText("Your pick")).toBeInTheDocument();
+
+    // Picking another tortilla saves it for next time.
+    await user.click(screen.getByRole("button", { name: "+1 option" }));
+    await user.click(screen.getByRole("button", { name: /Guerrero Corn Tortillas/ }));
+    await waitFor(() =>
+      expect(saveKrogerPick).toHaveBeenCalledWith(
+        TEST_USER_ID,
+        "i-tortillas",
+        expect.objectContaining({ description: "Guerrero Corn Tortillas" }),
+        1
+      )
+    );
   });
 });

@@ -86,8 +86,11 @@ export default function GroceryPage() {
   // ── Kroger (docs/kroger-integration.md) ───────────────────────────────────
   // Users with a store can match the built list to Kroger products and pick
   // others; ticked items are left out of the total (P7).
-  const itemNames = useMemo(() => grocery.items?.map((item) => item.ingredientName) ?? null, [grocery.items]);
-  const kroger = useKrogerShopping({ itemNames, checked: grocery.checked, builtAt: grocery.builtAt });
+  const krogerItems = useMemo(
+    () => grocery.items?.map((item) => ({ name: item.ingredientName, ingredientId: item.ingredientId })) ?? null,
+    [grocery.items]
+  );
+  const kroger = useKrogerShopping({ items: krogerItems, checked: grocery.checked, builtAt: grocery.builtAt });
 
   const handleGenerate = () => {
     if (source !== null) grocery.build(source);
@@ -160,6 +163,7 @@ export default function GroceryPage() {
                     error={kroger.error}
                     estimate={kroger.estimate}
                     truncated={kroger.truncated}
+                    notice={kroger.saveError}
                     onSync={kroger.sync}
                   />
                 ) : (
@@ -190,7 +194,9 @@ export default function GroceryPage() {
                         id={optionsId}
                         itemName={item.ingredientName}
                         locationId={kroger.store.locationId}
-                        firstPage={match}
+                        // A remembered pick's match is just that product, so
+                        // the row searches the item's name instead.
+                        firstPage={match.picked ? undefined : match}
                         fulfillment={kroger.fulfillment}
                         selectedProductId={product?.productId ?? null}
                         quantity={kroger.quantityAt(index)}

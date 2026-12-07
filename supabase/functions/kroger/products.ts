@@ -38,6 +38,11 @@ export type KrogerMatch = {
   /** The term that found these, when a shorter one had to be tried
    *  ("parsley" for "flat-leaf parsley"); otherwise absent. */
   searchedTerm?: string;
+  /** The user's remembered product: `options` is just that product. */
+  picked?: true;
+  /** The user had a remembered product, but the store doesn't have it
+   *  now; `options` are the name search's instead. */
+  pickMissing?: true;
 };
 
 /** Products per item on sync. Asking for 10 instead of 5 is still one call
@@ -165,6 +170,28 @@ export function fallbackTerms(term: string): string[] {
   return result;
 }
 
+/** A product by its id at the store, or null when the store doesn't have
+ *  it (Kroger answers 404, or with nothing usable). */
+export async function productById(
+  locationId: string,
+  productId: string,
+  getAppToken: () => Promise<string>,
+  fetchFn: typeof fetch = fetch
+): Promise<KrogerProduct | null> {
+  try {
+    const body = await getWithAppToken(
+      `/products/${encodeURIComponent(productId)}`,
+      { "filter.locationId": locationId },
+      getAppToken,
+      fetchFn
+    );
+    return isRecord(body) ? toProduct(body.data) : null;
+  } catch (error) {
+    if (error instanceof KrogerError && error.krogerStatus === 429) throw error;
+    return null;
+  }
+}
+
 /**
  * Searches each term at the store; results by the caller's keys. A term that
  * can't be searched, or whose search fails, gets no options. Kroger being
@@ -172,7 +199,7 @@ export function fallbackTerms(term: string): string[] {
  */
 export async function matchProducts(
   locationId: string,
-  items: ReadonlyArray<{ key: string; term: string }>,
+  items: ReadonlyArray<{ key: string; term: string; productId?: string }>,
   getAppToken: () => Promise<string>,
   fetchFn: typeof fetch = fetch
 ): Promise<Record<string, KrogerMatch>> {
@@ -198,7 +225,15 @@ export async function matchProducts(
     }
   };
 
-  const searchOne = async ({ key, term }: { key: string; term: string }) => {
+  const searchOne = async ({ key, term, productId }: { key: string; term: string; productId?: string }) => {
+    // A remembered pick: look it up directly (one call, like a search).
+    if (productId) {
+      const product = await productById(locationId, productId, getAppToken, fetchFn);
+      if (product) {
+        results[key] = { options: [product], total: 1, picked: true };
+        return;
+      }
+    }
     let match: KrogerMatch = isSearchable(term) ? await search(term) : { options: [], total: 0 };
     // Nothing found: try the other terms, at most three more calls.
     for (const shorter of match.options.length === 0 ? fallbackTerms(term) : []) {
@@ -208,7 +243,7 @@ export async function matchProducts(
         break;
       }
     }
-    results[key] = match;
+    results[key] = productId ? { ...match, pickMissing: true } : match;
   };
 
   const worker = async () => {

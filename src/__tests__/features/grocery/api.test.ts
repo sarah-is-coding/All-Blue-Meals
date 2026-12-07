@@ -130,8 +130,16 @@ describe("buildGroceryItemsForSavedPlan", () => {
     const items = await buildGroceryItemsForSavedPlan("plan-7");
 
     expect(builder.is).not.toHaveBeenCalled();
+    // Items keep their catalog ingredient id (Kroger K4b: picks by ingredient).
     expect(items).toEqual([
-      { ingredientName: "olive oil", quantity: "2", unit: "tbsp", category: "baking", substitutes: ["avocado oil, 2 tbsp"] },
+      {
+        ingredientId: "i-olive",
+        ingredientName: "olive oil",
+        quantity: "2",
+        unit: "tbsp",
+        category: "baking",
+        substitutes: ["avocado oil, 2 tbsp"],
+      },
     ]);
   });
 

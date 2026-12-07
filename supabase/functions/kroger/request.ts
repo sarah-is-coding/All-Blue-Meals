@@ -12,7 +12,7 @@ export type KrogerRequest =
   | { action: "status" }
   | { action: "disconnect" }
   /** Match grocery items to products at a store. */
-  | { action: "products"; locationId: string; items: Array<{ key: string; term: string }> }
+  | { action: "products"; locationId: string; items: Array<{ key: string; term: string; productId?: string }> }
   /** One page of a term's products, for the options row. */
   | { action: "product-options"; locationId: string; term: string; start: number };
 
@@ -67,12 +67,16 @@ export function parseKrogerRequest(body: unknown, allowedRedirectUris: readonly 
       if (body.items.length > MAX_SYNC_ITEMS) {
         return { error: `Kroger can match up to ${MAX_SYNC_ITEMS} items at a time.` };
       }
-      const items: Array<{ key: string; term: string }> = [];
+      const items: Array<{ key: string; term: string; productId?: string }> = [];
       for (const raw of body.items) {
         const key = isRecord(raw) ? text(raw.key) : "";
         const term = isRecord(raw) ? text(raw.term).slice(0, 100) : "";
+        const productId = isRecord(raw) ? text(raw.productId) : "";
         if (!/^[A-Za-z0-9_-]{1,40}$/.test(key)) return { error: "There's a problem with the list. Build it again." };
-        items.push({ key, term });
+        if (productId && !/^[0-9]{1,40}$/.test(productId)) {
+          return { error: "There's a problem with the list. Build it again." };
+        }
+        items.push(productId ? { key, term, productId } : { key, term });
       }
       return { action: "products", locationId, items };
     }

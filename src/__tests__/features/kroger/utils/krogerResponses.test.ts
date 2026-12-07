@@ -120,3 +120,14 @@ describe("readOptionsPageResponse", () => {
     expect(readOptionsPageResponse(null)).toEqual({ options: [], total: 0 });
   });
 });
+
+describe("readMatchesResponse: picks", () => {
+  it("reads whether a match is the user's remembered pick, or the pick was missing", () => {
+    const PRODUCT = { productId: "1", upc: "0001", description: "Plugra Butter", brand: "", size: "" };
+    expect(
+      readMatchesResponse({
+        matches: { a: { options: [PRODUCT], total: 1, picked: true }, b: { options: [], total: 0, pickMissing: true } },
+      })
+    ).toMatchObject({ a: { picked: true }, b: { pickMissing: true } });
+  });
+});

@@ -11,7 +11,14 @@ import {
 const LIST: SavedGroceryList = {
   source: { kind: "saved_plan", planId: "plan-1", planLabel: "Lean week", startDate: "2026-04-06", endDate: "2026-04-12" },
   items: [
-    { ingredientName: "olive oil", quantity: "2", unit: "tbsp", category: "produce", substitutes: ["avocado oil"] },
+    {
+      ingredientId: "i-olive",
+      ingredientName: "olive oil",
+      quantity: "2",
+      unit: "tbsp",
+      category: "produce",
+      substitutes: ["avocado oil"],
+    },
     { ingredientName: "salt", quantity: "", unit: "", category: null, substitutes: [] },
   ],
   builtAt: 1765000000000,

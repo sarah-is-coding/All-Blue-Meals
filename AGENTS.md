@@ -87,7 +87,7 @@ This codebase follows **modular programming** and **separation of concerns**. Av
 **Rule:** No table containing user data should be readable/writable without RLS policies enforcing ownership.
 
 ### Table ownership patterns
-- Tables with `user_id`: `profiles`, `recipes`, `planned_meals`, `saved_plans`  
+- Tables with `user_id`: `profiles`, `recipes`, `planned_meals`, `saved_plans`, `kroger_product_picks` (the Kroger product a user picked per ingredient)  
   - `profiles` also holds the user's preferences (week start, planning cadence, Kroger store and pickup/delivery); the row is created the first time they save  
   - Policies must enforce: `user_id = (select auth.uid())` (the subselect is evaluated once per query instead of once per row)
 - Child tables without `user_id`: `recipe_ingredients`, `recipe_notes`, `saved_plan_meals`  

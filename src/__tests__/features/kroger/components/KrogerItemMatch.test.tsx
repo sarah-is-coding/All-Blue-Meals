@@ -107,4 +107,9 @@ describe("KrogerItemMatch", () => {
     expect(screen.getByText("No match at Kroger")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Search Kroger" })).toBeInTheDocument();
   });
+
+  it("says when the user's usual pick isn't at the store", () => {
+    renderMatch({ options: [BUTTER], total: 3, pickMissing: true });
+    expect(screen.getByText("Your usual pick isn't at this store")).toBeInTheDocument();
+  });
 });

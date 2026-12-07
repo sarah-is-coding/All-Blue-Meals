@@ -133,6 +133,48 @@ export type Database = {
         }
         Relationships: []
       }
+      kroger_product_picks: {
+        Row: {
+          description: string
+          ingredient_id: string
+          product_id: string
+          quantity: number
+          size: string
+          upc: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          description: string
+          ingredient_id: string
+          product_id: string
+          quantity?: number
+          size?: string
+          upc: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          description?: string
+          ingredient_id?: string
+          product_id?: string
+          quantity?: number
+          size?: string
+          upc?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kroger_product_picks_ingredient_id_fkey"
+            columns: ["ingredient_id"]
+            isOneToOne: false
+            referencedRelation: "ingredients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       planned_meals: {
         Row: {
           created_at: string

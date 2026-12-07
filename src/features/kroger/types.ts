@@ -38,6 +38,22 @@ export type KrogerMatch = {
   /** The shorter term that found these, when the item's name found
    *  nothing ("parsley" for "flat-leaf parsley"). */
   searchedTerm?: string;
+  /** The user's remembered product: `options` is just that product. */
+  picked?: boolean;
+  /** The user had a remembered product the store doesn't have now;
+   *  `options` are the name search's. */
+  pickMissing?: boolean;
+};
+
+/** A product the user picked for an ingredient, remembered for next time
+ *  (the kroger_product_picks table). */
+export type KrogerPick = {
+  ingredientId: string;
+  productId: string;
+  upc: string;
+  description: string;
+  size: string;
+  quantity: number;
 };
 
 /** Whether the user's Kroger account is connected (so items can be added

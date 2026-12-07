@@ -89,6 +89,9 @@ export default function KrogerItemMatch({
           </span>
         ) : null}
         {picked ? <span className="kroger-match__picked">Your pick</span> : null}
+        {match.pickMissing && !picked ? (
+          <span className="kroger-match__switched">Your usual pick isn't at this store</span>
+        ) : null}
         {label ? (
           <span className={`kroger-match__stock kroger-match__stock--${availability}`}>{label}</span>
         ) : null}

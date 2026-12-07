@@ -84,7 +84,13 @@ function readMatch(raw: unknown): KrogerMatch | null {
   const options = raw.options.map(toProduct).filter((product): product is KrogerProduct => product !== null);
   const total = typeof raw.total === "number" && raw.total >= options.length ? raw.total : options.length;
   const searchedTerm = typeof raw.searchedTerm === "string" && raw.searchedTerm ? raw.searchedTerm : undefined;
-  return searchedTerm ? { options, total, searchedTerm } : { options, total };
+  return {
+    options,
+    total,
+    ...(searchedTerm ? { searchedTerm } : {}),
+    ...(raw.picked === true ? { picked: true } : {}),
+    ...(raw.pickMissing === true ? { pickMissing: true } : {}),
+  };
 }
 
 /** A `products` answer: matches by the keys sent; malformed products are
