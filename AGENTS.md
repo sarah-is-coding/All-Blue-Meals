@@ -238,6 +238,14 @@ Automated testing rules (required tests per change type, mocking conventions, `n
 - Different catalog ingredients stay separate (salt and kosher salt are different products)  
 - Water is left off; substitutes ("or avocado oil") are shown as options on their item, never as items to buy  
 
+### 5) Kroger Agent
+**Scope:** the Kroger integration (store, product matching, cart). Plan and decisions: `docs/kroger-integration.md`.
+- All Kroger calls go through the `kroger` Edge Function, which holds the client secret; the browser never talks to Kroger
+- Users' Kroger sign-ins live only in the server-only `kroger_connections` table, encrypted (see "Server-only table" above)
+- Kroger's daily call limits are **shared by every user** (about 10,000 product calls a day): search only when the user asks (Find at Kroger, scrolling an options row, searching), keep page sizes as they are, and never search in the background
+- Prices, stock, and photos always come from Kroger at sync time; never store them (photos are Kroger's URLs shown directly)
+- Kroger's search includes out-of-stock products; prefer ones that can be bought now, and say when the shown product isn't Kroger's top match
+
 ---
 
 ## PR checklist (required)

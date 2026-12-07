@@ -625,7 +625,7 @@ describe("GroceryPage — Kroger", () => {
     await screen.findByText("tortillas", undefined, T);
 
     expect(screen.getByRole("link", { name: "Set up your store" })).toHaveAttribute("href", "/preferences#kroger");
-    expect(screen.queryByRole("button", { name: "Sync with Kroger" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Find at Kroger" })).not.toBeInTheDocument();
   });
 
   it("walks a sync: nothing searched until asked, then matches, prices, and a total that skips ticked items", async () => {
@@ -635,7 +635,7 @@ describe("GroceryPage — Kroger", () => {
     await screen.findByText("tortillas", undefined, T);
     expect(matchKrogerProducts).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Sync with Kroger" }));
+    await user.click(screen.getByRole("button", { name: "Find at Kroger" }));
 
     expect(await screen.findByText("Mission Flour Tortillas", undefined, T)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "+5 options" })).toBeInTheDocument();
@@ -654,14 +654,14 @@ describe("GroceryPage — Kroger", () => {
     const user = userEvent.setup();
     renderPage(undefined, WITH_STORE);
     await build(user);
-    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+    await user.click(await screen.findByRole("button", { name: "Find at Kroger" }, T));
     await screen.findByText("$3.49", undefined, T);
 
     vi.mocked(matchKrogerProducts).mockResolvedValue({
       "0": { options: [product("Mission Flour Tortillas", 2.99)], total: 6 },
       "1": { options: [product("Kroger 80% Lean Ground Beef", 5.99)], total: 1 },
     });
-    await user.click(screen.getByRole("button", { name: "Refresh sync" }));
+    await user.click(screen.getByRole("button", { name: "Refresh prices" }));
 
     expect(await screen.findByText("$2.99", undefined, T)).toBeInTheDocument();
     expect(matchKrogerProducts).toHaveBeenCalledTimes(2);
@@ -671,12 +671,12 @@ describe("GroceryPage — Kroger", () => {
     const user = userEvent.setup();
     renderPage(undefined, WITH_STORE);
     await build(user);
-    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+    await user.click(await screen.findByRole("button", { name: "Find at Kroger" }, T));
     await screen.findByText("Mission Flour Tortillas", undefined, T);
 
     await build(user);
 
-    expect(await screen.findByRole("button", { name: "Sync with Kroger" }, T)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Find at Kroger" }, T)).toBeInTheDocument();
     expect(screen.queryByText("Mission Flour Tortillas")).not.toBeInTheDocument();
   });
 
@@ -685,7 +685,7 @@ describe("GroceryPage — Kroger", () => {
     const user = userEvent.setup();
     renderPage(undefined, WITH_STORE);
     await build(user);
-    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+    await user.click(await screen.findByRole("button", { name: "Find at Kroger" }, T));
 
     expect(await screen.findByRole("alert", undefined, { timeout: 3000 })).toHaveTextContent("Kroger is busy");
     await user.click(screen.getByRole("button", { name: "Try again" }));
@@ -706,7 +706,7 @@ describe("GroceryPage — Kroger", () => {
     const user = userEvent.setup();
     renderPage(undefined, WITH_STORE);
     await build(user);
-    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+    await user.click(await screen.findByRole("button", { name: "Find at Kroger" }, T));
 
     expect(await screen.findByText("Mission Flour Tortillas", undefined, T)).toBeInTheDocument();
     expect(screen.queryByText("Out Of Stock Tortillas")).not.toBeInTheDocument();
@@ -728,7 +728,7 @@ describe("GroceryPage — Kroger", () => {
     const user = userEvent.setup();
     renderPage(undefined, WITH_STORE);
     await build(user);
-    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+    await user.click(await screen.findByRole("button", { name: "Find at Kroger" }, T));
     expect(await screen.findByRole("status", undefined, T)).toHaveTextContent("Estimated total $9.48");
 
     await user.click(screen.getByRole("button", { name: "+1 option" }));
@@ -763,7 +763,7 @@ describe("GroceryPage — Kroger", () => {
     const user = userEvent.setup();
     renderPage(undefined, WITH_STORE);
     await build(user);
-    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+    await user.click(await screen.findByRole("button", { name: "Find at Kroger" }, T));
 
     // The remembered beef is looked up by its product, with its quantity.
     expect(await screen.findByText("Grass-fed Beef", undefined, T)).toBeInTheDocument();
@@ -792,7 +792,7 @@ describe("GroceryPage — Kroger", () => {
     const user = userEvent.setup();
     renderPage(undefined, WITH_STORE);
     await build(user);
-    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+    await user.click(await screen.findByRole("button", { name: "Find at Kroger" }, T));
     await user.click(await screen.findByRole("checkbox", { name: /ground beef/ }, T));
 
     await user.click(await screen.findByRole("button", { name: "Add 1 item to Kroger cart" }, T));
@@ -811,7 +811,7 @@ describe("GroceryPage — Kroger", () => {
     const user = userEvent.setup();
     renderPage(undefined, WITH_STORE);
     await build(user);
-    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+    await user.click(await screen.findByRole("button", { name: "Find at Kroger" }, T));
 
     await user.click(await screen.findByRole("button", { name: "Connect Kroger account" }, T));
 

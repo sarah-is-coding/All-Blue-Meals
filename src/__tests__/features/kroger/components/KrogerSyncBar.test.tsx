@@ -21,7 +21,7 @@ describe("KrogerSyncBar", () => {
     render(<KrogerSyncBar {...props({ onSync })} />);
 
     expect(screen.getByText("Kroger Hyde Park", { exact: false })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Sync with Kroger" }));
+    await user.click(screen.getByRole("button", { name: "Find at Kroger" }));
     expect(onSync).toHaveBeenCalledTimes(1);
   });
 
@@ -37,7 +37,7 @@ describe("KrogerSyncBar", () => {
     const onSync = vi.fn();
     render(<KrogerSyncBar {...props({ synced: true, onSync, estimate: { total: 1, priced: 1, unpriced: 0, unavailable: 0 } })} />);
 
-    await user.click(screen.getByRole("button", { name: "Refresh sync" }));
+    await user.click(screen.getByRole("button", { name: "Refresh prices" }));
     expect(onSync).toHaveBeenCalledTimes(1);
   });
 
@@ -50,6 +50,6 @@ describe("KrogerSyncBar", () => {
 
   it("can't sync twice at once", () => {
     render(<KrogerSyncBar {...props({ syncing: true })} />);
-    expect(screen.getByRole("button", { name: "Syncing…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Finding…" })).toBeDisabled();
   });
 });

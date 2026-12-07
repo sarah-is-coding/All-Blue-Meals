@@ -1,12 +1,13 @@
 # Kroger integration plan
 
-Status: **In progress.** K1 (store picker) is built; see Progress.
+Status: **Built** (K1–K6, 2026-12-07) on `feature/kroger`; merging to `main` next. See Progress.
 
 ## Progress
 
 | Step | Status |
 |---|---|
 | Before K1 | Done 2026-12-06: Public app registered (Production), both P10 redirect URIs accepted (including `http://localhost`), three secrets set. No call limits or terms on ads, branding, or caching were seen on the app page; still unchecked |
+| K6: docs | Done: `docs/user-flows.md` (Shopping at Kroger), AGENTS.md (Kroger agent: shared call limit, server-only sign-ins, nothing stored from Kroger), CLAUDE.md and the feature READMEs along the way |
 | K5: add to cart | Done on `feature/kroger`; function deployed 2026-12-07. Decisions: two items with the same product (e.g. "olive oil" and "extra-virgin olive oil" → the same bottle) go once, with the larger quantity, since each quantity was chosen for its own item; products that can't be bought now are left out and counted; the success message links to `https://www.kroger.com/cart` (other chains' sites, e.g. Ralphs, aren't handled yet: the store's chain isn't saved). Kroger rotating refresh tokens is handled (the new one replaces the old); a rejected sign-in is forgotten and the page offers to connect again |
 | K4b: remembered picks | Done on `feature/kroger`. Migration applied and function deployed 2026-12-07. Checked: RLS on with the four owner policies; signed out, reading returns nothing and inserting is refused (401); advisors unchanged apart from the new, not-yet-used `ingredient_id` index. A two-user test in SQL couldn't run (the database tool is read-only); the policies are the same owner pattern verified for the other tables in PR 1. Starting a sync loads the user's picks for the list's ingredients (`useStartKrogerSync`); those items are looked up by product id (one call each, like a search) and marked "Your pick"; a pick the store no longer has falls back to the name search ("Your usual pick isn't at this store"). Picking or changing a quantity saves it (`useSaveKrogerPick`); changing the quantity of Kroger's suggestion saves that product as the pick. No call savings: a lookup by id costs the same as a search |
 | K4a: options row | Done on `feature/kroger`; function deployed 2026-12-07. Sync asks Kroger for 10 products per item (still one call each); scrolling loads 20 at a time and stops at about 50, ending with "Not here? Search above"; counts over 49 read "50+ options" (Kroger's are loose: "+476" for garlic). Picks last for the open list (`useKrogerShopping`); remembering them is K4b |
@@ -67,7 +68,7 @@ dashboard in PR K1 and update this file.
 | P5 | **Pickup or delivery is a user preference** (default pickup), set next to the store. |
 | P6 | **Prices and an estimated total come only from Kroger** (the Products API for the chosen store). Sale price is shown when there is one. Items without a Kroger price are left out of the total, which says "plus N items without a price". Labelled "Estimated". |
 | P7 | **Every unticked item is sent.** Ticked items are left out of the cart, stay visible (greyed) with their match, and the button count follows the ticks. No "skip" control in the options row: ticking is how to skip. |
-| P8 | **Two buttons: "Sync with Kroger" and "Add to Kroger cart".** Sync matches the list and loads prices; nothing is searched until it's tapped. Add to cart sends the unticked, matched items. Changing the list (building a new one) clears the sync. |
+| P8 | **Two buttons: "Find at Kroger" and "Add to Kroger cart".** Find matches the list and loads prices; nothing is searched until it's tapped. (Renamed 2026-12-07 from "Sync with Kroger" / "Refresh sync", which sounded like it sent the list to Kroger; once found, the button reads "Refresh prices". The code still calls this step "sync".) Add to cart sends the unticked, matched items. Changing the list (building a new one) clears the sync. |
 | P9 | **Product picking happens on the grocery page**, inline under the item (P3), not on a separate page. The list isn't saved, so a separate page would have to carry it and could lose it on Back. |
 | P11 | **Product photos on each item's card and in the options row.** (Changed 2026-12-07: first planned for the options row only; the owner wanted them on the cards too.) Kroger's image URLs are shown directly with `loading="lazy"` and a fixed size, so a long list only downloads the photos scrolled into view and nothing jumps; they're never stored, so the text-first storage rule holds. Kroger's terms on displaying images are still unchecked. |
 | P10 | **Redirect URLs:** `https://www.allbluemeals.com/kroger/callback` and `http://localhost:5173/kroger/callback`. The bare `allbluemeals.com` redirects to www (see D3 in [the evaluation plan](../principles/evaluations/2026-11-24-plan.md)), so www is the address the browser is on. |
@@ -295,7 +296,8 @@ plan: **S** under a day, **M** one to two days, **L** a few days.
    option counts. Caps per D4.
 3. Grocery page:
    - Setup tip when no store (P1), dismissible.
-   - With a store: "Kroger · {store}" line and a **Sync with Kroger**
+   - With a store: the store's name and a **Find at Kroger** (first called
+     "Sync with Kroger", see P8)
      button above the list.
    - After sync, each item shows its product, price, and "+N options", or
      "No match · choose".

@@ -38,17 +38,19 @@ export default function KrogerSyncBar({
   return (
     <div className="kroger-sync">
       <div className="kroger-sync__row">
-        <p className="kroger-sync__store">
-          <span className="kroger-sync__label">Kroger</span> {storeName}
-        </p>
-        {/* Once synced, the same button refreshes: prices and stock change. */}
+        {/* Kroger's store names already say the chain ("Kroger - W Broad",
+            "Ralphs - Silver Lake"), so no label of our own. */}
+        <p className="kroger-sync__store">{storeName}</p>
+        {/* "Find", not "Sync": this only looks products up; the cart button
+            is what sends anything to Kroger. Once found, the same button
+            refreshes prices and stock. */}
         <button
           type="button"
           className={`btn btn--small ${synced && !error ? "btn--ghost" : "btn--primary"}`}
           disabled={syncing}
           onClick={onSync}
         >
-          {syncing ? "Syncing…" : error ? "Try again" : synced ? "Refresh sync" : "Sync with Kroger"}
+          {syncing ? "Finding…" : error ? "Try again" : synced ? "Refresh prices" : "Find at Kroger"}
         </button>
       </div>
       {estimate && estimate.priced > 0 ? (

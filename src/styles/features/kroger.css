@@ -171,11 +171,6 @@
   font-weight: 600;
 }
 
-.kroger-sync__label {
-  font-weight: 700;
-  color: var(--color-brand);
-}
-
 .kroger-sync__total,
 .kroger-sync__note {
   margin: 0;
