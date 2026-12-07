@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useIngredientCategories } from "../../ingredients/queries";
 import type { GroceryItem } from "../types";
 import { groupItemsByCategory } from "../utils/groceryGeneration";
@@ -6,6 +6,8 @@ import { groupItemsByCategory } from "../utils/groceryGeneration";
 type Props = {
   items: GroceryItem[];
   onToggle: (item: GroceryItem, isChecked: boolean) => void;
+  /** Extra detail under an item (e.g. its Kroger product), if any. */
+  renderItemExtra?: (item: GroceryItem) => ReactNode;
 };
 
 /**
@@ -13,7 +15,7 @@ type Props = {
  * substitutes has an "N options" toggle that shows them underneath
  * ("or avocado oil, 2 tbsp"); collapsed by default to keep the list short.
  */
-export default function GroceryItemGroups({ items, onToggle }: Props) {
+export default function GroceryItemGroups({ items, onToggle, renderItemExtra }: Props) {
   const categories = useIngredientCategories();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggleExpanded = (itemId: string) =>
@@ -66,6 +68,7 @@ export default function GroceryItemGroups({ items, onToggle }: Props) {
                       </button>
                     ) : null}
                   </div>
+                  {renderItemExtra?.(item)}
                   {optionCount > 0 && isExpanded ? (
                     <ul className="grocery-item__options" id={optionsId} aria-label={`Options for ${item.ingredientName}`}>
                       {item.substitutes.map((option) => (

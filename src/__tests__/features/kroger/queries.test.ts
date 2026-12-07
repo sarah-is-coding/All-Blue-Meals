@@ -3,6 +3,7 @@ import {
   useConnectKroger,
   useDisconnectKroger,
   useKrogerConnection,
+  useKrogerProductMatches,
   useKrogerStoreSearch,
   useStartKrogerSignIn,
 } from "../../../features/kroger/queries";
@@ -15,6 +16,7 @@ vi.mock("../../../features/kroger/api", () => ({
   getKrogerSignInUrl: vi.fn(),
   connectKroger: vi.fn(),
   disconnectKroger: vi.fn(),
+  matchKrogerProducts: vi.fn(),
 }));
 
 import {
@@ -22,6 +24,7 @@ import {
   disconnectKroger,
   getKrogerConnection,
   getKrogerSignInUrl,
+  matchKrogerProducts,
   searchKrogerStores,
 } from "../../../features/kroger/api";
 
@@ -99,5 +102,40 @@ describe("Kroger account hooks", () => {
     const pending = readPendingSignIn();
     expect(pending?.returnTo).toBe("/grocery");
     expect(getKrogerSignInUrl).toHaveBeenCalledWith(`${window.location.origin}/kroger/callback`, pending?.state);
+  });
+});
+
+describe("useKrogerProductMatches", () => {
+  const match = (description: string) => ({
+    options: [{ productId: "p", upc: "1", description, brand: "", size: "", regularPrice: 1, salePrice: null }],
+    total: 4,
+  });
+
+  it("matches nothing until asked", () => {
+    const { result } = renderHookWithProviders(() => useKrogerProductMatches("01400943", ["butter"], false));
+    expect(result.current.matches).toBeNull();
+    expect(matchKrogerProducts).not.toHaveBeenCalled();
+  });
+
+  it("sends the terms keyed by position and returns matches in order, filling gaps", async () => {
+    vi.mocked(matchKrogerProducts).mockResolvedValue({ "0": match("Butter") });
+    const { result } = renderHookWithProviders(() => useKrogerProductMatches("01400943", ["butter", "saffron"], true));
+
+    await waitFor(() => expect(result.current.matches).not.toBeNull());
+    expect(result.current.matches).toEqual([match("Butter"), { options: [], total: 0 }]);
+    expect(matchKrogerProducts).toHaveBeenCalledWith("01400943", [
+      { key: "0", term: "butter" },
+      { key: "1", term: "saffron" },
+    ]);
+  });
+
+  it("matches only the first 60 items and says so", async () => {
+    vi.mocked(matchKrogerProducts).mockResolvedValue({});
+    const terms = Array.from({ length: 61 }, (_, i) => `item ${i}`);
+    const { result } = renderHookWithProviders(() => useKrogerProductMatches("01400943", terms, true));
+
+    await waitFor(() => expect(result.current.matches).toHaveLength(60));
+    expect(result.current.truncated).toBe(true);
+    expect(vi.mocked(matchKrogerProducts).mock.calls[0]?.[1]).toHaveLength(60);
   });
 });

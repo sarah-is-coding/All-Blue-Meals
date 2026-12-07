@@ -7,6 +7,27 @@ export type KrogerStoreOption = {
   address: string;
 };
 
+/** A product at the user's store (from the kroger function's `products`). */
+export type KrogerProduct = {
+  productId: string;
+  upc: string;
+  description: string;
+  brand: string;
+  /** "1 lb", "16 oz" (may be empty). */
+  size: string;
+  /** Kroger's prices at the store, in dollars; null when Kroger gives none. */
+  regularPrice: number | null;
+  /** The sale price, only when lower than the regular price. */
+  salePrice: number | null;
+};
+
+/** The products matching one grocery item: the best first, and how many
+ *  matched in all. */
+export type KrogerMatch = {
+  options: KrogerProduct[];
+  total: number;
+};
+
 /** Whether the user's Kroger account is connected (so items can be added
  *  to their Kroger cart). The sign-in itself never leaves the server. */
 export type KrogerConnection = {

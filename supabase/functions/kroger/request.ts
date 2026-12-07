@@ -10,7 +10,9 @@ export type KrogerRequest =
   /** Finish signing in: exchange Kroger's code and keep the sign-in. */
   | { action: "connect"; code: string; redirectUri: string }
   | { action: "status" }
-  | { action: "disconnect" };
+  | { action: "disconnect" }
+  /** Match grocery items to products at a store. */
+  | { action: "products"; locationId: string; items: Array<{ key: string; term: string }> };
 
 export type ParsedKrogerRequest = KrogerRequest | { error: string };
 
@@ -21,6 +23,9 @@ const text = (value: unknown): string => (typeof value === "string" ? value.trim
 
 /** The app's random sign-in state: URL-safe, 16–128 characters. */
 const isState = (value: string) => /^[A-Za-z0-9_-]{16,128}$/.test(value);
+
+/** The most items one sync may search (docs/kroger-integration.md, D4). */
+export const MAX_SYNC_ITEMS = 60;
 
 /** Kroger's code: printable, no spaces, a sane length. */
 const isCode = (value: string) => /^[\x21-\x7e]{1,2048}$/.test(value);
@@ -53,6 +58,22 @@ export function parseKrogerRequest(body: unknown, allowedRedirectUris: readonly 
       return { action: "status" };
     case "disconnect":
       return { action: "disconnect" };
+    case "products": {
+      const locationId = text(body.locationId);
+      if (!/^[A-Za-z0-9]{1,20}$/.test(locationId)) return { error: "Choose your Kroger store in Preferences first." };
+      if (!Array.isArray(body.items) || body.items.length === 0) return { error: "There's nothing to match." };
+      if (body.items.length > MAX_SYNC_ITEMS) {
+        return { error: `Kroger can match up to ${MAX_SYNC_ITEMS} items at a time.` };
+      }
+      const items: Array<{ key: string; term: string }> = [];
+      for (const raw of body.items) {
+        const key = isRecord(raw) ? text(raw.key) : "";
+        const term = isRecord(raw) ? text(raw.term).slice(0, 100) : "";
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(key)) return { error: "There's a problem with the list. Build it again." };
+        items.push({ key, term });
+      }
+      return { action: "products", locationId, items };
+    }
     default:
       return { error: "Unknown action." };
   }

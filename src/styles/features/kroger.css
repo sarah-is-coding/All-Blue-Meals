@@ -120,3 +120,153 @@
   margin: 0;
   font-family: var(--font-display);
 }
+
+/* Grocery page: the "Shop at Kroger?" tip (KrogerSetupTip). */
+.kroger-tip {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--alpha-brand-22);
+  border-radius: 0.75rem;
+  background: var(--alpha-brand-12);
+}
+
+.kroger-tip__text {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.kroger-tip__dismiss {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin: -0.5rem -0.5rem -0.5rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+/* Grocery page: the store, Sync, and the estimated total (KrogerSyncBar). */
+.kroger-sync {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--alpha-brand-22);
+  border-radius: 0.75rem;
+}
+
+.kroger-sync__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.kroger-sync__store {
+  margin: 0;
+  font-weight: 600;
+}
+
+.kroger-sync__label {
+  font-weight: 700;
+  color: var(--color-brand);
+}
+
+.kroger-sync__total,
+.kroger-sync__note {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.kroger-sync__note {
+  color: var(--muted);
+}
+
+/* Under a grocery item: its Kroger product (KrogerItemMatch). A small card
+   lined up with the item's name: product and price on the first line, size,
+   "+N options", and a sale's old price on the second. */
+.kroger-match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name price"
+    "details was";
+  align-items: baseline;
+  column-gap: 0.75rem;
+  row-gap: 0.15rem;
+  margin: -0.15rem 0.72rem 0.55rem 2.42rem;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid var(--color-brand);
+  border-radius: 0.4rem;
+  background: var(--color-white);
+  font-size: 0.84rem;
+}
+
+.kroger-match__name {
+  grid-area: name;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+
+.kroger-match__price {
+  grid-area: price;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.kroger-match__price--sale {
+  color: var(--color-brand);
+}
+
+.kroger-match__details {
+  grid-area: details;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  color: var(--color-muted-soft);
+}
+
+.kroger-match__size::after {
+  content: "·";
+  margin-left: 0.4rem;
+}
+
+.kroger-match__size:last-child::after {
+  content: none;
+}
+
+/* Becomes a button in K4 (choosing another product); styled as a chip now. */
+.kroger-match__more {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--alpha-brand-12);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--brand-dark);
+}
+
+.kroger-match__was {
+  grid-area: was;
+  justify-self: end;
+  font-size: 0.78rem;
+  white-space: nowrap;
+  color: var(--color-muted-soft);
+}
+
+.kroger-match--none {
+  display: block;
+  border-left-style: dashed;
+  border-left-color: var(--alpha-slate-62);
+  font-style: italic;
+  color: var(--color-muted-soft);
+}

@@ -343,8 +343,8 @@ copying plans always agree:
 Features may only import from the features listed for them in
 `featureDependencies` in `eslint.config.js`. Today that is
 `recipes → ingredients, meal-plans`,
-`grocery → ingredients, meal-plans`, and `preferences → kroger` (the
-store picker on the Preferences page); `auth`, `ingredients`, `meal-plans`,
+`grocery → ingredients, meal-plans, kroger` (syncing a list with Kroger),
+and `preferences → kroger` (the store picker on the Preferences page); `auth`, `ingredients`, `meal-plans`,
 and `kroger` import no other feature. `src/lib` and `src/components`
 must not import from features or `src/app`.
 

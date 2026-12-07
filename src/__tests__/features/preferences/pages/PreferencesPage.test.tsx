@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import PreferencesPage from "../../../../features/preferences/pages/PreferencesPage";
 import { preferencesKeys } from "../../../../features/preferences/queries";
 import { DEFAULT_PREFERENCES, type UserPreferences } from "../../../../lib/preferences/types";
@@ -23,11 +24,18 @@ import { getKrogerConnection, searchKrogerStores } from "../../../../features/kr
 
 const T = { timeout: 1500 };
 
-const renderPage = (stored: UserPreferences = DEFAULT_PREFERENCES) => {
+// The Kroger card reads the URL (to scroll to #kroger), so render in a router.
+const inRouter = (path = "/preferences") => (
+  <MemoryRouter initialEntries={[path]}>
+    <PreferencesPage />
+  </MemoryRouter>
+);
+
+const renderPage = (stored: UserPreferences = DEFAULT_PREFERENCES, path?: string) => {
   const client = createTestQueryClient();
   // As in the app: preferences are loaded before any app page opens.
   client.setQueryData(preferencesKeys.user(TEST_USER_ID), stored);
-  renderWithProviders(<PreferencesPage />, { client });
+  renderWithProviders(inRouter(path), { client });
   return { client };
 };
 
@@ -97,7 +105,7 @@ describe("PreferencesPage", () => {
 
   it("explains when the saved preferences couldn't load, without database jargon", async () => {
     vi.mocked(getUserPreferences).mockRejectedValue(new Error("Couldn't load your preferences."));
-    renderWithProviders(<PreferencesPage />);
+    renderWithProviders(inRouter());
 
     const alert = await screen.findByRole("alert", undefined, { timeout: 3000 });
     expect(alert).toHaveTextContent("Couldn't load your saved preferences, so the defaults are shown below.");
@@ -208,5 +216,19 @@ describe("PreferencesPage — Kroger", () => {
 
     expect(await screen.findByRole("alert", undefined, T)).toHaveTextContent("Couldn't save your Kroger store.");
     expect(screen.getByText("Kroger Hyde Park")).toBeInTheDocument();
+  });
+
+  it("scrolls to the Kroger card when linked to it (the grocery page's tip)", () => {
+    // jsdom has no scrolling; stand in for it just for this test.
+    const original = Element.prototype.scrollIntoView;
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      renderPage(DEFAULT_PREFERENCES, "/preferences#kroger");
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView.mock.contexts[0]).toBe(krogerSection());
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 });

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import KrogerAccount from "../../kroger/components/KrogerAccount";
 import KrogerStorePicker from "../../kroger/components/KrogerStorePicker";
 import type { KrogerFulfillment, KrogerSettings } from "../../../lib/preferences/types";
@@ -21,6 +22,13 @@ const FULFILLMENT_OPTIONS: ReadonlyArray<{ value: KrogerFulfillment; label: stri
  */
 export default function KrogerSettingsSection({ kroger }: Props) {
   const save = useSaveKrogerSettings();
+  // Arriving from a link to /preferences#kroger (the grocery page's tip):
+  // the router doesn't scroll to the anchor, so do it once on arrival.
+  const { hash } = useLocation();
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (hash === "#kroger") sectionRef.current?.scrollIntoView({ block: "start" });
+  }, [hash]);
   const [changingStore, setChangingStore] = useState(false);
   const showPicker = kroger.store === null || changingStore;
 
@@ -28,7 +36,12 @@ export default function KrogerSettingsSection({ kroger }: Props) {
     save.mutate(next, { onSuccess: () => setChangingStore(false) });
 
   return (
-    <section id="kroger" className="workspace-card preferences-card" aria-labelledby="preferences-kroger">
+    <section
+      id="kroger"
+      ref={sectionRef}
+      className="workspace-card preferences-card"
+      aria-labelledby="preferences-kroger"
+    >
       <div className="preferences-section">
         <h2 id="preferences-kroger">Kroger</h2>
         <p className="preferences-field__hint">

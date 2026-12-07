@@ -18,7 +18,8 @@ export const PreferencesContext = createContext<PreferencesContextValue>({
 
 /**
  * All of the user's preferences. Components shouldn't need this: read them
- * through a hook named for what they're for (useWeek, usePlanningPeriod), so
+ * through a hook named for what they're for (useWeek, usePlanningPeriod,
+ * useKrogerSettings), so
  * a component never depends on the preferences' shape and new preferences
  * don't touch it. Add a hook like those for each new kind of preference.
  */

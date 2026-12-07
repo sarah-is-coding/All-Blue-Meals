@@ -5,6 +5,7 @@
 // - caller.ts: the signed-in user's id, from Supabase Auth
 // - krogerClient.ts: the app token (cached) and calls to Kroger
 // - locations.ts: stores near a ZIP code
+// - products.ts: matching grocery items to products at a store
 // - oauth.ts: signing a user in to Kroger (authorization code grant)
 // - tokenCrypto.ts: encrypting their refresh token
 // - connections.ts: the server-only kroger_connections table
@@ -19,6 +20,7 @@ import { getCallerId, publicKeyFrom } from "./caller.ts";
 import { adminAccessFrom, deleteConnection, getConnection, saveConnection, type AdminAccess } from "./connections.ts";
 import { createAppTokenProvider, KROGER_UNAVAILABLE, KrogerError } from "./krogerClient.ts";
 import { findStoresNear } from "./locations.ts";
+import { matchProducts, summarizeAvailability } from "./products.ts";
 import { buildAuthorizeUrl, exchangeCode, parseRedirectUris } from "./oauth.ts";
 import { type KrogerRequest, parseKrogerRequest } from "./request.ts";
 import { encryptToken, importTokenKey } from "./tokenCrypto.ts";
@@ -54,6 +56,13 @@ async function handle(request: KrogerRequest, userId: string, setup: Setup): Pro
   switch (request.action) {
     case "locations":
       return { stores: await findStoresNear(request.zipCode, setup.getAppToken) };
+    case "products": {
+      const matches = await matchProducts(request.locationId, request.items, setup.getAppToken);
+      // What Kroger says about stock (counts only), to decide how the app
+      // should treat out-of-stock products (docs/kroger-integration.md).
+      console.log(`kroger: products availability: ${summarizeAvailability(matches)}`);
+      return { matches };
+    }
     case "authorize-url":
       return { url: buildAuthorizeUrl(setup.credentials.clientId, request.redirectUri, request.state) };
     case "connect": {

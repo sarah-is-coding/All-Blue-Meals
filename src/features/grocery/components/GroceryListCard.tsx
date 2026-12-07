@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { GroceryItem, GroceryItemDraft } from "../types";
 import GroceryItemGroups from "./GroceryItemGroups";
 
@@ -9,10 +10,14 @@ type Props = {
   /** The ticked items, by index in `items`. */
   checked: ReadonlySet<number>;
   onToggle: (index: number, isChecked: boolean) => void;
+  /** Shown above the items (e.g. the Kroger sync bar), if any. */
+  toolbar?: ReactNode;
+  /** Extra detail under an item, by its index in `items`. */
+  renderItemExtra?: (index: number) => ReactNode;
 };
 
 /** A built checklist. Its ticks are kept by the page (see useGroceryList). */
-export default function GroceryListCard({ items, sourceLabel, checked, onToggle }: Props) {
+export default function GroceryListCard({ items, sourceLabel, checked, onToggle, toolbar, renderItemExtra }: Props) {
   const displayItems: GroceryItem[] = items.map((item, idx) => ({
     id: String(idx),
     ...item,
@@ -33,12 +38,18 @@ export default function GroceryListCard({ items, sourceLabel, checked, onToggle 
         )}
       </div>
 
+      {displayItems.length > 0 ? toolbar : null}
+
       {displayItems.length === 0 ? (
         <p className="grocery-list__empty">
           No ingredients found for this plan. Make sure your recipes have ingredients added.
         </p>
       ) : (
-        <GroceryItemGroups items={displayItems} onToggle={handleToggle} />
+        <GroceryItemGroups
+          items={displayItems}
+          onToggle={handleToggle}
+          renderItemExtra={renderItemExtra ? (item) => renderItemExtra(Number(item.id)) : undefined}
+        />
       )}
     </article>
   );

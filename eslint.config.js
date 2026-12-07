@@ -12,7 +12,7 @@ const featureDependencies = {
   ingredients: [],
   'meal-plans': [],
   recipes: ['ingredients', 'meal-plans'],
-  grocery: ['ingredients', 'meal-plans'],
+  grocery: ['ingredients', 'meal-plans', 'kroger'],
   kroger: [],
   preferences: ['kroger'],
 }

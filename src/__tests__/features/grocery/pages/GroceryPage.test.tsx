@@ -13,6 +13,10 @@ vi.mock("../../../../features/grocery/api", () => ({
   buildGroceryItemsForSavedPlan: vi.fn(),
 }));
 
+vi.mock("../../../../features/kroger/api", () => ({
+  matchKrogerProducts: vi.fn(),
+}));
+
 // The saved-plan list searches saved plans and previews the picked one.
 vi.mock("../../../../features/meal-plans/api", () => ({
   searchSavedMealPlans: vi.fn(),
@@ -51,6 +55,8 @@ import {
   searchSavedMealPlans,
 } from "../../../../features/meal-plans/api";
 import type { PlannedMeal } from "../../../../features/meal-plans/types";
+import { matchKrogerProducts } from "../../../../features/kroger/api";
+import type { KrogerProduct } from "../../../../features/kroger/types";
 
 const T = { timeout: 1500 };
 const THIS_WEEK = getWeekStartIso(new Date(), 0);
@@ -556,5 +562,102 @@ describe("GroceryPage — picking the dates on a calendar", () => {
     pickDay("2026-05-24");
     expect(screen.getByLabelText("From")).toHaveValue("2026-05-24");
     expect(screen.getByLabelText("To")).toHaveValue("2026-05-24");
+  });
+});
+
+describe("GroceryPage — Kroger", () => {
+  const WITH_STORE: Partial<UserPreferences> = {
+    kroger: { store: { locationId: "01400943", name: "Kroger Hyde Park" }, fulfillment: "pickup" },
+  };
+  const product = (description: string, regularPrice: number | null, salePrice: number | null = null): KrogerProduct => ({
+    productId: description,
+    upc: "0001",
+    description,
+    brand: "Kroger",
+    size: "",
+    regularPrice,
+    salePrice,
+  });
+
+  beforeEach(() => {
+    // RANGE_ITEMS are sorted by category: tortillas (bakery) then ground beef (meat).
+    vi.mocked(matchKrogerProducts).mockResolvedValue({
+      "0": { options: [product("Mission Flour Tortillas", 3.49)], total: 6 },
+      "1": { options: [product("Kroger 80% Lean Ground Beef", 5.99, 4.99)], total: 1 },
+    });
+  });
+
+  it("without a store, suggests setting one up instead of syncing", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await build(user);
+    await screen.findByText("tortillas", undefined, T);
+
+    expect(screen.getByRole("link", { name: "Set up your store" })).toHaveAttribute("href", "/preferences#kroger");
+    expect(screen.queryByRole("button", { name: "Sync with Kroger" })).not.toBeInTheDocument();
+  });
+
+  it("walks a sync: nothing searched until asked, then matches, prices, and a total that skips ticked items", async () => {
+    const user = userEvent.setup();
+    renderPage(undefined, WITH_STORE);
+    await build(user);
+    await screen.findByText("tortillas", undefined, T);
+    expect(matchKrogerProducts).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Sync with Kroger" }));
+
+    expect(await screen.findByText("Mission Flour Tortillas", undefined, T)).toBeInTheDocument();
+    expect(screen.getByText("+5 options")).toBeInTheDocument();
+    expect(screen.getByText("$4.99")).toBeInTheDocument();
+    expect(matchKrogerProducts).toHaveBeenCalledWith("01400943", [
+      { key: "0", term: "tortillas" },
+      { key: "1", term: "ground beef" },
+    ]);
+    expect(screen.getByRole("status")).toHaveTextContent("Estimated total $8.48 for 2 items");
+
+    await user.click(screen.getByRole("checkbox", { name: /ground beef/ }));
+    expect(screen.getByRole("status")).toHaveTextContent("Estimated total $3.49 for 1 item ");
+  });
+
+  it("refreshes a synced list with new prices", async () => {
+    const user = userEvent.setup();
+    renderPage(undefined, WITH_STORE);
+    await build(user);
+    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+    await screen.findByText("$3.49", undefined, T);
+
+    vi.mocked(matchKrogerProducts).mockResolvedValue({
+      "0": { options: [product("Mission Flour Tortillas", 2.99)], total: 6 },
+      "1": { options: [product("Kroger 80% Lean Ground Beef", 5.99)], total: 1 },
+    });
+    await user.click(screen.getByRole("button", { name: "Refresh sync" }));
+
+    expect(await screen.findByText("$2.99", undefined, T)).toBeInTheDocument();
+    expect(matchKrogerProducts).toHaveBeenCalledTimes(2);
+  });
+
+  it("building again clears the sync", async () => {
+    const user = userEvent.setup();
+    renderPage(undefined, WITH_STORE);
+    await build(user);
+    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+    await screen.findByText("Mission Flour Tortillas", undefined, T);
+
+    await build(user);
+
+    expect(await screen.findByRole("button", { name: "Sync with Kroger" }, T)).toBeInTheDocument();
+    expect(screen.queryByText("Mission Flour Tortillas")).not.toBeInTheDocument();
+  });
+
+  it("shows why a sync failed and tries again", async () => {
+    vi.mocked(matchKrogerProducts).mockRejectedValueOnce(new Error("Kroger is busy right now. Wait a minute and try again."));
+    const user = userEvent.setup();
+    renderPage(undefined, WITH_STORE);
+    await build(user);
+    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+
+    expect(await screen.findByRole("alert", undefined, { timeout: 3000 })).toHaveTextContent("Kroger is busy");
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Mission Flour Tortillas", undefined, T)).toBeInTheDocument();
   });
 });

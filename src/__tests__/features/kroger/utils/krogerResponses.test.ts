@@ -1,6 +1,7 @@
 import {
   readAuthorizeUrlResponse,
   readConnectionResponse,
+  readMatchesResponse,
   readStoresResponse,
 } from "../../../../features/kroger/utils/krogerResponses";
 
@@ -44,5 +45,33 @@ describe("readAuthorizeUrlResponse", () => {
     expect(() => readAuthorizeUrlResponse({ url: "https://evil.example/?api.kroger.com" })).toThrow();
     expect(() => readAuthorizeUrlResponse({ url: "https://api.kroger.com.evil.example/" })).toThrow();
     expect(() => readAuthorizeUrlResponse(null)).toThrow();
+  });
+});
+
+describe("readMatchesResponse", () => {
+  const BUTTER = {
+    productId: "1",
+    upc: "0001",
+    description: "Kroger Butter",
+    brand: "Kroger",
+    size: "1 lb",
+    regularPrice: 4.29,
+    salePrice: null,
+  };
+
+  it("reads matches by key, dropping malformed products", () => {
+    expect(
+      readMatchesResponse({ matches: { "0": { options: [BUTTER, { productId: "" }], total: 9 }, "1": "nope" } })
+    ).toEqual({ "0": { options: [BUTTER], total: 9 } });
+  });
+
+  it("treats odd prices as none and a short total as the option count", () => {
+    expect(
+      readMatchesResponse({ matches: { a: { options: [{ ...BUTTER, regularPrice: "4.29", salePrice: -1 }], total: 0 } } })
+    ).toEqual({ a: { options: [{ ...BUTTER, regularPrice: null, salePrice: null }], total: 1 } });
+  });
+
+  it.each([null, {}, { matches: [] }])("is empty for %j", (data) => {
+    expect(readMatchesResponse(data)).toEqual({});
   });
 });

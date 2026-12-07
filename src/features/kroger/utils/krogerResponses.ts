@@ -1,7 +1,7 @@
 // The kroger edge function's answers, checked before use (they arrive as
 // unknown JSON).
 
-import type { KrogerConnection, KrogerStoreOption } from "../types";
+import type { KrogerConnection, KrogerMatch, KrogerProduct, KrogerStoreOption } from "../types";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -39,4 +39,40 @@ export function readAuthorizeUrlResponse(data: unknown): string {
   const url = isRecord(data) && typeof data.url === "string" ? data.url : "";
   if (!url.startsWith("https://api.kroger.com/")) throw new Error("Couldn't start connecting to Kroger. Try again.");
   return url;
+}
+
+const priceOrNull = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+
+const toProduct = (value: unknown): KrogerProduct | null =>
+  isRecord(value) &&
+  typeof value.productId === "string" &&
+  value.productId !== "" &&
+  typeof value.upc === "string" &&
+  value.upc !== "" &&
+  typeof value.description === "string" &&
+  value.description !== ""
+    ? {
+        productId: value.productId,
+        upc: value.upc,
+        description: value.description,
+        brand: typeof value.brand === "string" ? value.brand : "",
+        size: typeof value.size === "string" ? value.size : "",
+        regularPrice: priceOrNull(value.regularPrice),
+        salePrice: priceOrNull(value.salePrice),
+      }
+    : null;
+
+/** A `products` answer: matches by the keys sent; malformed products are
+ *  left out, and a missing key means no match. */
+export function readMatchesResponse(data: unknown): Record<string, KrogerMatch> {
+  const matches = isRecord(data) && isRecord(data.matches) ? data.matches : {};
+  const result: Record<string, KrogerMatch> = {};
+  for (const [key, raw] of Object.entries(matches)) {
+    if (!isRecord(raw) || !Array.isArray(raw.options)) continue;
+    const options = raw.options.map(toProduct).filter((product): product is KrogerProduct => product !== null);
+    const total = typeof raw.total === "number" && raw.total >= options.length ? raw.total : options.length;
+    result[key] = { options, total };
+  }
+  return result;
 }

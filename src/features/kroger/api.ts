@@ -4,11 +4,16 @@
 
 import { resolveEdgeFunctionError } from "../../lib/edgeFunctionError";
 import { supabase } from "../../lib/supabaseClient";
-import type { KrogerConnection, KrogerStoreOption } from "./types";
-import { readAuthorizeUrlResponse, readConnectionResponse, readStoresResponse } from "./utils/krogerResponses";
+import type { KrogerConnection, KrogerMatch, KrogerStoreOption } from "./types";
+import {
+  readAuthorizeUrlResponse,
+  readConnectionResponse,
+  readMatchesResponse,
+  readStoresResponse,
+} from "./utils/krogerResponses";
 
 /** Calls one action of the kroger function; its JSON, still unchecked. */
-async function invokeKroger(body: Record<string, string>): Promise<unknown> {
+async function invokeKroger(body: Record<string, unknown>): Promise<unknown> {
   const { data, error } = await supabase.functions.invoke<unknown>("kroger", { body });
   if (error) throw await resolveEdgeFunctionError(error);
   return data;
@@ -37,4 +42,13 @@ export async function getKrogerConnection(): Promise<KrogerConnection> {
 /** Forgets the user's Kroger sign-in. */
 export async function disconnectKroger(): Promise<KrogerConnection> {
   return readConnectionResponse(await invokeKroger({ action: "disconnect" }));
+}
+
+/** Matches each item (by its search term) to products at the store; the
+ *  matches by item key. */
+export async function matchKrogerProducts(
+  locationId: string,
+  items: ReadonlyArray<{ key: string; term: string }>
+): Promise<Record<string, KrogerMatch>> {
+  return readMatchesResponse(await invokeKroger({ action: "products", locationId, items }));
 }

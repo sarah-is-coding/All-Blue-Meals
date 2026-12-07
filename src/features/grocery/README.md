@@ -15,3 +15,8 @@ were left. Checkmarks reset when you build another list.
 - `utils/groceryViewState.ts`: reads and writes the list and the picker in
   localStorage, checking every stored value before use. Cleared on sign-out by
   `src/app/useSessionCache.ts`.
+
+With a Kroger store set up, the page can sync the built list with Kroger
+(prices and an estimated total); without one it shows a short tip. That UI is
+the kroger feature's (`grocery` → `kroger`); the list card only offers slots
+for it (`toolbar`, `renderItemExtra`).

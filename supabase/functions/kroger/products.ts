@@ -1,0 +1,163 @@
+// Matching grocery list items to Kroger products at the user's store (Kroger
+// Products API). One search per item, a few at a time; the top few products
+// come back with their prices at that store and how many others matched.
+//
+// No Deno globals here, so the app's tests (Vitest) can import this module.
+
+import { getWithAppToken, KrogerError } from "./krogerClient.ts";
+
+export type KrogerProduct = {
+  productId: string;
+  upc: string;
+  description: string;
+  brand: string;
+  /** "1 lb", "16 oz", "12 ct" (may be empty). */
+  size: string;
+  /** Prices at the store, in dollars; null when Kroger gives none. */
+  regularPrice: number | null;
+  /** The sale price, only when lower than the regular price. */
+  salePrice: number | null;
+  /** Kroger's stock level at the store; null when Kroger doesn't say. */
+  stockLevel: StockLevel | null;
+  /** How it can be bought from the store; null when Kroger doesn't say.
+   *  `instore` only means the store sells it, not that it's in stock. */
+  fulfillment: { instore: boolean; curbside: boolean; delivery: boolean; shiptohome: boolean } | null;
+};
+
+export type StockLevel = "HIGH" | "LOW" | "TEMPORARILY_OUT_OF_STOCK";
+const STOCK_LEVELS: readonly string[] = ["HIGH", "LOW", "TEMPORARILY_OUT_OF_STOCK"];
+const isStockLevel = (value: unknown): value is StockLevel => typeof value === "string" && STOCK_LEVELS.includes(value);
+
+export type KrogerMatch = {
+  /** The best matches first (up to OPTIONS_PER_ITEM). */
+  options: KrogerProduct[];
+  /** How many products matched in all ("+N options" uses this). */
+  total: number;
+};
+
+export const OPTIONS_PER_ITEM = 5;
+/** Searches in flight at once, so a long list doesn't burst Kroger. */
+const CONCURRENCY = 4;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const text = (value: unknown, max: number): string => (typeof value === "string" ? value.trim().slice(0, max) : "");
+
+const price = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value * 100) / 100 : null;
+
+const toProduct = (value: unknown): KrogerProduct | null => {
+  if (!isRecord(value)) return null;
+  const productId = text(value.productId, 40);
+  const upc = text(value.upc, 40);
+  const description = text(value.description, 200);
+  if (!productId || !/^\d{1,40}$/.test(upc) || !description) return null;
+
+  const items = Array.isArray(value.items) ? value.items : [];
+  const item = isRecord(items[0]) ? items[0] : {};
+  const prices = isRecord(item.price) ? item.price : {};
+  const regularPrice = price(prices.regular);
+  const promo = price(prices.promo);
+  const inventory = isRecord(item.inventory) ? item.inventory : {};
+  const ways = isRecord(item.fulfillment) ? item.fulfillment : null;
+  return {
+    productId,
+    upc,
+    description,
+    brand: text(value.brand, 80),
+    size: text(item.size, 60),
+    regularPrice,
+    salePrice: promo !== null && (regularPrice === null || promo < regularPrice) ? promo : null,
+    stockLevel: isStockLevel(inventory.stockLevel) ? inventory.stockLevel : null,
+    fulfillment: ways
+      ? {
+          instore: ways.instore === true,
+          curbside: ways.curbside === true,
+          delivery: ways.delivery === true,
+          shiptohome: ways.shiptohome === true,
+        }
+      : null,
+  };
+};
+
+/** One search's answer, checked: unusable products are dropped. */
+export function mapProducts(body: unknown): KrogerMatch {
+  const data = isRecord(body) && Array.isArray(body.data) ? body.data : [];
+  const options = data
+    .map(toProduct)
+    .filter((product): product is KrogerProduct => product !== null)
+    .slice(0, OPTIONS_PER_ITEM);
+  const meta = isRecord(body) && isRecord(body.meta) ? body.meta : {};
+  const pagination = isRecord(meta.pagination) ? meta.pagination : {};
+  const total = typeof pagination.total === "number" && pagination.total >= options.length ? pagination.total : options.length;
+  return { options, total };
+}
+
+/** Kroger needs at least 3 characters to search. */
+export const isSearchable = (term: string): boolean => term.trim().length >= 3;
+
+/**
+ * Searches each term at the store; results by the caller's keys. A term that
+ * can't be searched, or whose search fails, gets no options. Kroger being
+ * busy (429) stops the whole sync, so the app can say so.
+ */
+export async function matchProducts(
+  locationId: string,
+  items: ReadonlyArray<{ key: string; term: string }>,
+  getAppToken: () => Promise<string>,
+  fetchFn: typeof fetch = fetch
+): Promise<Record<string, KrogerMatch>> {
+  const results: Record<string, KrogerMatch> = {};
+  const queue = [...items];
+
+  const searchOne = async ({ key, term }: { key: string; term: string }) => {
+    if (!isSearchable(term)) {
+      results[key] = { options: [], total: 0 };
+      return;
+    }
+    try {
+      const body = await getWithAppToken(
+        "/products",
+        {
+          "filter.term": term.trim(),
+          "filter.locationId": locationId,
+          "filter.limit": String(OPTIONS_PER_ITEM),
+        },
+        getAppToken,
+        fetchFn
+      );
+      results[key] = mapProducts(body);
+    } catch (error) {
+      if (error instanceof KrogerError && error.krogerStatus === 429) throw error;
+      results[key] = { options: [], total: 0 };
+    }
+  };
+
+  const worker = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) await searchOne(next);
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
+  return results;
+}
+
+/**
+ * Counts for the logs: how many of the returned products Kroger reported as
+ * in stock, low, out of stock, or without a stock level, and how many can be
+ * picked up or delivered. Counts only: no product names, terms, or user data.
+ */
+export function summarizeAvailability(matches: Record<string, KrogerMatch>): string {
+  const products = Object.values(matches).flatMap((match) => match.options);
+  const count = (test: (product: KrogerProduct) => boolean) => products.filter(test).length;
+  return [
+    `${products.length} products`,
+    `stock HIGH ${count((p) => p.stockLevel === "HIGH")}`,
+    `LOW ${count((p) => p.stockLevel === "LOW")}`,
+    `OUT ${count((p) => p.stockLevel === "TEMPORARILY_OUT_OF_STOCK")}`,
+    `none ${count((p) => p.stockLevel === null)}`,
+    `curbside ${count((p) => p.fulfillment?.curbside === true)}`,
+    `delivery ${count((p) => p.fulfillment?.delivery === true)}`,
+    `instore ${count((p) => p.fulfillment?.instore === true)}`,
+    `no fulfillment ${count((p) => p.fulfillment === null)}`,
+  ].join(", ");
+}

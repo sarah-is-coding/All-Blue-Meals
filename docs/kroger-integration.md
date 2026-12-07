@@ -7,7 +7,8 @@ Status: **In progress.** K1 (store picker) is built; see Progress.
 | Step | Status |
 |---|---|
 | Before K1 | Done 2026-12-06: Public app registered (Production), both P10 redirect URIs accepted (including `http://localhost`), three secrets set. No call limits or terms on ads, branding, or caching were seen on the app page; still unchecked |
-| K2: connect a Kroger account | Done on `feature/kroger`. Migration applied and function deployed 2026-12-07. Checked: `anon` and `authenticated` have no privileges on `kroger_connections` and the Data API refuses the browser key (401); `service_role` keeps access; advisors unchanged. PKCE not used: the code is exchanged on the server with the client secret, and `state` guards the callback (Kroger's PKCE support is unverified) |
+| K3: Sync with Kroger | Done on `feature/kroger`; function deployed 2026-12-07. The `kroger_product_picks` table moved to K4: nothing is remembered until a user picks a product in the sheet, and grocery items first need their ingredient id (they only carry the name today) |
+| K2: connect a Kroger account | Done on `feature/kroger`. Migration applied and function deployed 2026-12-07. Checked: `anon` and `authenticated` have no privileges on `kroger_connections` and the Data API refuses the browser key (401); `service_role` keeps access; advisors unchanged. Confirmed by hand 2026-12-07: a real Kroger account connected from localhost. PKCE not used: the code is exchanged on the server with the client secret, and `state` guards the callback (Kroger's PKCE support is unverified) |
 | K1: store picker | Done on `feature/kroger`. Migration applied to production and `kroger` function deployed 2026-12-06; advisors unchanged (no new items) |
 
 ## Summary
@@ -257,7 +258,7 @@ plan: **S** under a day, **M** one to two days, **L** a few days.
 
 ### K3: Sync with Kroger (L)
 
-1. Migration: `kroger_product_picks` per D2.
+1. (Moved to K4: the `kroger_product_picks` migration.)
 2. Function: `products` action: for each item, a remembered pick (load by
    id) or a search (top 5); returns matches, prices (regular and sale), and
    option counts. Caps per D4.
@@ -275,6 +276,10 @@ plan: **S** under a day, **M** one to two days, **L** a few days.
 
 ### K4: Choose a product (M)
 
+0. Migration: `kroger_product_picks` per D2. Grocery items carry their
+   catalog `ingredientId` (the merge already groups by it), so a pick can be
+   remembered per ingredient; K3's sync then loads remembered picks instead
+   of searching for them.
 1. Bottom sheet component (`kroger-product-sheet`): the item and amount
    needed, a search box (debounced, `useDebouncedValue`), options with
    size and price, quantity − / +, "Use this product".

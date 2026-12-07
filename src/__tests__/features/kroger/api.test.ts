@@ -4,6 +4,7 @@ import {
   disconnectKroger,
   getKrogerConnection,
   getKrogerSignInUrl,
+  matchKrogerProducts,
   searchKrogerStores,
 } from "../../../features/kroger/api";
 
@@ -64,5 +65,18 @@ describe("Kroger account", () => {
 
     await disconnectKroger();
     expect(invoke).toHaveBeenLastCalledWith("kroger", { body: { action: "disconnect" } });
+  });
+});
+
+describe("matchKrogerProducts", () => {
+  it("sends the store and the items' keys and terms, and checks the answer", async () => {
+    answer({ matches: { "0": { options: [], total: 0 } } });
+
+    await expect(matchKrogerProducts("01400943", [{ key: "0", term: "butter" }])).resolves.toEqual({
+      "0": { options: [], total: 0 },
+    });
+    expect(invoke).toHaveBeenCalledWith("kroger", {
+      body: { action: "products", locationId: "01400943", items: [{ key: "0", term: "butter" }] },
+    });
   });
 });

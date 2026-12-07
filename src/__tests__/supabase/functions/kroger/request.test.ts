@@ -51,4 +51,29 @@ describe("parseKrogerRequest", () => {
   it.each([null, "locations", [], {}, { action: "delete-everything" }])("rejects the body %j", (body) => {
     expect(parse(body)).toHaveProperty("error");
   });
+
+  it("accepts a products sync with keys and terms for a store", () => {
+    expect(
+      parse({ action: "products", locationId: "01400943", items: [{ key: "0", term: " butter " }, { key: "1", term: "" }] })
+    ).toEqual({
+      action: "products",
+      locationId: "01400943",
+      items: [
+        { key: "0", term: "butter" },
+        { key: "1", term: "" },
+      ],
+    });
+  });
+
+  it("refuses a sync without a store, without items, with too many, or with odd keys", () => {
+    expect(parse({ action: "products", locationId: "", items: [{ key: "0", term: "x" }] })).toHaveProperty("error");
+    expect(parse({ action: "products", locationId: "01400943", items: [] })).toHaveProperty("error");
+    const many = Array.from({ length: 61 }, (_, i) => ({ key: String(i), term: "milk" }));
+    expect(parse({ action: "products", locationId: "01400943", items: many })).toEqual({
+      error: "Kroger can match up to 60 items at a time.",
+    });
+    expect(parse({ action: "products", locationId: "01400943", items: [{ key: "a b", term: "x" }] })).toHaveProperty(
+      "error"
+    );
+  });
 });

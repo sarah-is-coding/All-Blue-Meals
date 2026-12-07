@@ -18,6 +18,13 @@ Every Kroger call goes through the `kroger` edge function
   The Preferences page saves the choice (`preferences` → `kroger`).
 - `components/KrogerAccount.tsx`: connect (sign in on Kroger's site) or
   disconnect the user's Kroger account.
+- `components/KrogerSyncBar.tsx`, `KrogerItemMatch.tsx`, `KrogerSetupTip.tsx`:
+  the grocery page's Kroger parts (`grocery` → `kroger`). Sync matches the
+  built list once asked (`useKrogerProductMatches`, the function's
+  `products` action, up to 60 items); each item shows its top match, price,
+  and "+N options"; the bar shows the estimated total for unticked items
+  (`utils/krogerTotals.ts`, Kroger prices only). Users without a store see
+  the dismissible setup tip (`utils/krogerTip.ts`) instead.
 - `pages/KrogerCallbackPage.tsx` (`/kroger/callback`): where Kroger sends
   the user back. It accepts the code only if its `state` matches the
   sign-in this tab started (`utils/krogerSignIn.ts`, sessionStorage), sends

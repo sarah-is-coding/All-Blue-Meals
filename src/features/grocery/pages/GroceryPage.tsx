@@ -1,10 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import PlanBrowser, { type PlanBrowserTab } from "../../meal-plans/components/PlanBrowser";
 import SavedPlanList from "../../meal-plans/components/SavedPlanList";
 import { opensSavedPlansTab } from "../../meal-plans/utils/savedPlansNavigation";
 import GroceryCalendarTab from "../components/GroceryCalendarTab";
 import GroceryListCard from "../components/GroceryListCard";
+import KrogerItemMatch from "../../kroger/components/KrogerItemMatch";
+import KrogerSetupTip from "../../kroger/components/KrogerSetupTip";
+import KrogerSyncBar from "../../kroger/components/KrogerSyncBar";
+import { useKrogerProductMatches } from "../../kroger/queries";
+import { estimateTotal } from "../../kroger/utils/krogerTotals";
+import { useKrogerSettings } from "../../../lib/preferences/useKrogerSettings";
 import { useGroceryList } from "../queries";
 import type { GrocerySource } from "../types";
 import { loadGroceryPicker, saveGroceryPicker } from "../utils/groceryViewState";
@@ -78,6 +84,19 @@ export default function GroceryPage() {
     clearList();
   };
 
+  // ── Kroger (docs/kroger-integration.md) ───────────────────────────────────
+  // Users with a store can match the built list to Kroger products. Nothing
+  // is searched until they tap Sync, and a new build needs a new sync (P8).
+  const kroger = useKrogerSettings();
+  const [syncedBuild, setSyncedBuild] = useState<number | null>(null);
+  const krogerSynced = kroger.isSetUp && grocery.items !== null && syncedBuild === grocery.builtAt;
+  const krogerTerms = useMemo(() => grocery.items?.map((item) => item.ingredientName) ?? [], [grocery.items]);
+  const products = useKrogerProductMatches(kroger.store?.locationId ?? null, krogerTerms, krogerSynced);
+  // Ticked items aren't bought, so they're left out of the total (P7).
+  const estimate = products.matches
+    ? estimateTotal(products.matches.filter((_, index) => !grocery.checked.has(index)))
+    : null;
+
   const handleGenerate = () => {
     if (source !== null) grocery.build(source);
   };
@@ -140,6 +159,25 @@ export default function GroceryPage() {
               sourceLabel={sourceLabel(grocery.source)}
               checked={grocery.checked}
               onToggle={grocery.toggle}
+              toolbar={
+                kroger.store ? (
+                  <KrogerSyncBar
+                    storeName={kroger.store.name}
+                    synced={krogerSynced}
+                    syncing={products.syncing}
+                    error={products.error}
+                    estimate={estimate}
+                    truncated={products.truncated}
+                    onSync={() => (krogerSynced ? products.refresh() : setSyncedBuild(grocery.builtAt))}
+                  />
+                ) : (
+                  <KrogerSetupTip />
+                )
+              }
+              renderItemExtra={(index) => {
+                const match = products.matches?.[index];
+                return match ? <KrogerItemMatch match={match} /> : null;
+              }}
             />
           </div>
         )}
