@@ -112,4 +112,14 @@ describe("KrogerItemMatch", () => {
     renderMatch({ options: [BUTTER], total: 3, pickMissing: true });
     expect(screen.getByText("Your usual pick isn't at this store")).toBeInTheDocument();
   });
+
+  it("puts the size with the price on the right, and the options toggle before the stock label", () => {
+    renderMatch({ options: [{ ...BUTTER, stockLevel: "LOW" }], total: 5 }, { quantity: 2 });
+    const pricing = document.querySelector(".kroger-match__pricing");
+    expect(pricing).toContainElement(screen.getByText("1 lb"));
+    expect(pricing).toContainElement(screen.getByText("2 × $4.29"));
+    const toggle = screen.getByRole("button", { name: "+4 options" });
+    const stock = screen.getByText("Low stock");
+    expect(toggle.compareDocumentPosition(stock) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

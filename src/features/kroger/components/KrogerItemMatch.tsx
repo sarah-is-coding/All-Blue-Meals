@@ -79,34 +79,38 @@ export default function KrogerItemMatch({
       <span className="kroger-match__name" title={product.description}>
         {product.description}
       </span>
-      <span className={`kroger-match__price${onSale ? " kroger-match__price--sale" : ""}`}>
-        {price !== null ? formatPrice(price * quantity) : "No price"}
-      </span>
-      <span className="kroger-match__details">
+      {/* Right column: what it costs and how much you get. */}
+      <span className="kroger-match__pricing">
+        <span className={`kroger-match__price${onSale ? " kroger-match__price--sale" : ""}`}>
+          {price !== null ? formatPrice(price * quantity) : "No price"}
+        </span>
         {quantity > 1 && price !== null ? (
           <span className="kroger-match__quantity">
             {quantity} × {formatPrice(price)}
           </span>
         ) : null}
-        {picked ? <span className="kroger-match__picked">Your pick</span> : null}
-        {match.pickMissing && !picked ? (
-          <span className="kroger-match__switched">Your usual pick isn't at this store</span>
+        {size ? <span className="kroger-match__size">{size}</span> : null}
+        {onSale && product.regularPrice !== null ? (
+          <span className="kroger-match__was">
+            was <s>{formatPrice(product.regularPrice * quantity)}</s>
+          </span>
         ) : null}
+      </span>
+      {/* Under the name: the options toggle first, then stock and notes. */}
+      <span className="kroger-match__details">
+        {toggle(picked || others === 0 ? "Change" : optionsLabel(others))}
         {label ? (
           <span className={`kroger-match__stock kroger-match__stock--${availability}`}>{label}</span>
         ) : null}
         {switched ? <span className="kroger-match__switched">{switched}</span> : null}
-        {size ? <span className="kroger-match__size">{size}</span> : null}
+        {picked ? <span className="kroger-match__picked">Your pick</span> : null}
+        {match.pickMissing && !picked ? (
+          <span className="kroger-match__switched">Your usual pick isn't at this store</span>
+        ) : null}
         {match.searchedTerm && !picked ? (
           <span className="kroger-match__searched">Searched “{match.searchedTerm}”</span>
         ) : null}
-        {toggle(picked || others === 0 ? "Change" : optionsLabel(others))}
       </span>
-      {onSale && product.regularPrice !== null ? (
-        <span className="kroger-match__was">
-          was <s>{formatPrice(product.regularPrice * quantity)}</s>
-        </span>
-      ) : null}
     </div>
   );
 }

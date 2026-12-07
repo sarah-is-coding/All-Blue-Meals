@@ -188,8 +188,8 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas:
-    "image name price"
-    "image details was";
+    "image name pricing"
+    "image details pricing";
   align-items: baseline;
   column-gap: 0.75rem;
   row-gap: 0.15rem;
@@ -228,8 +228,18 @@
   color: var(--ink);
 }
 
+/* Price, then the unit price for a quantity, the size, and a sale's old
+   price, stacked on the right. */
+.kroger-match__pricing {
+  grid-area: pricing;
+  align-self: start;
+  display: grid;
+  justify-items: end;
+  gap: 0.05rem;
+  text-align: right;
+}
+
 .kroger-match__price {
-  grid-area: price;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -323,13 +333,19 @@
 }
 
 .kroger-match__quantity {
+  font-size: 0.78rem;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--ink);
 }
 
+.kroger-match__size {
+  font-size: 0.78rem;
+  white-space: nowrap;
+  color: var(--color-muted-soft);
+}
+
 .kroger-match__was {
-  grid-area: was;
-  justify-self: end;
   font-size: 0.78rem;
   white-space: nowrap;
   color: var(--color-muted-soft);
