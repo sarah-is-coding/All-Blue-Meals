@@ -14,7 +14,13 @@ export type KrogerRequest =
   /** Match grocery items to products at a store. */
   | { action: "products"; locationId: string; items: Array<{ key: string; term: string; productId?: string }> }
   /** One page of a term's products, for the options row. */
-  | { action: "product-options"; locationId: string; term: string; start: number };
+  | { action: "product-options"; locationId: string; term: string; start: number }
+  /** Add products to the user's Kroger cart. */
+  | {
+      action: "cart-add";
+      items: Array<{ upc: string; quantity: number }>;
+      modality: "PICKUP" | "DELIVERY";
+    };
 
 export type ParsedKrogerRequest = KrogerRequest | { error: string };
 
@@ -88,6 +94,23 @@ export function parseKrogerRequest(body: unknown, allowedRedirectUris: readonly 
       const start = typeof body.start === "number" && Number.isInteger(body.start) ? body.start : -1;
       if (start < 0 || start > 250) return { error: "There are no more options." };
       return { action: "product-options", locationId, term, start };
+    }
+    case "cart-add": {
+      const modality = body.fulfillment === "delivery" ? "DELIVERY" : body.fulfillment === "pickup" ? "PICKUP" : null;
+      if (!modality) return { error: "Choose pickup or delivery in Preferences." };
+      if (!Array.isArray(body.items) || body.items.length === 0) return { error: "There's nothing to add." };
+      if (body.items.length > MAX_SYNC_ITEMS) return { error: `Kroger can take up to ${MAX_SYNC_ITEMS} items at a time.` };
+      const items: Array<{ upc: string; quantity: number }> = [];
+      for (const raw of body.items) {
+        const upc = isRecord(raw) ? text(raw.upc) : "";
+        const quantity = isRecord(raw) ? raw.quantity : null;
+        if (!/^[0-9]{1,40}$/.test(upc) || typeof quantity !== "number" || !Number.isInteger(quantity)) {
+          return { error: "There's a problem with the list. Sync it again." };
+        }
+        if (quantity < 1 || quantity > 99) return { error: "Quantities go from 1 to 99." };
+        items.push({ upc, quantity });
+      }
+      return { action: "cart-add", items, modality };
     }
     default:
       return { error: "Unknown action." };

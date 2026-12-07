@@ -44,11 +44,11 @@ export const SIGN_IN_EXPIRED = "That Kroger sign-in didn't work or has expired. 
 type Credentials = { clientId: string; clientSecret: string };
 
 /** Posts to Kroger's token endpoint as the app; the refresh token Kroger returns. */
-async function requestRefreshToken(
+async function requestUserTokens(
   credentials: Credentials,
   form: Record<string, string>,
   fetchFn: typeof fetch
-): Promise<{ refreshToken: string; accessToken: string }> {
+): Promise<{ refreshToken: string | null; accessToken: string }> {
   const response = await fetchFn(`${KROGER_API}/connect/oauth2/token`, {
     method: "POST",
     headers: {
@@ -68,22 +68,37 @@ async function requestRefreshToken(
   const record = typeof body === "object" && body !== null ? body : {};
   const refreshToken = "refresh_token" in record ? record.refresh_token : null;
   const accessToken = "access_token" in record ? record.access_token : null;
-  if (typeof refreshToken !== "string" || !refreshToken || typeof accessToken !== "string" || !accessToken) {
-    throw new KrogerError(KROGER_UNAVAILABLE, 502, null);
-  }
-  return { refreshToken, accessToken };
+  if (typeof accessToken !== "string" || !accessToken) throw new KrogerError(KROGER_UNAVAILABLE, 502, null);
+  return { refreshToken: typeof refreshToken === "string" && refreshToken ? refreshToken : null, accessToken };
 }
 
 /** Exchanges the code from Kroger's callback for the user's tokens. */
-export function exchangeCode(
+export async function exchangeCode(
   credentials: Credentials,
   code: string,
   redirectUri: string,
   fetchFn: typeof fetch = fetch
 ): Promise<{ refreshToken: string; accessToken: string }> {
-  return requestRefreshToken(
+  const tokens = await requestUserTokens(
     credentials,
     { grant_type: "authorization_code", code, redirect_uri: redirectUri },
     fetchFn
   );
+  // Staying signed in (P2) needs the refresh token.
+  if (!tokens.refreshToken) throw new KrogerError(KROGER_UNAVAILABLE, 502, null);
+  return { refreshToken: tokens.refreshToken, accessToken: tokens.accessToken };
+}
+
+/**
+ * A fresh access token (30 minutes) from the user's stored refresh token.
+ * Kroger may send a new refresh token too (rotation is undocumented), and
+ * then it replaces the stored one. A revoked or expired one throws
+ * SIGN_IN_EXPIRED (status 400).
+ */
+export function refreshUserToken(
+  credentials: Credentials,
+  refreshToken: string,
+  fetchFn: typeof fetch = fetch
+): Promise<{ refreshToken: string | null; accessToken: string }> {
+  return requestUserTokens(credentials, { grant_type: "refresh_token", refresh_token: refreshToken }, fetchFn);
 }

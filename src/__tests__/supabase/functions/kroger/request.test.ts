@@ -107,4 +107,26 @@ describe("parseKrogerRequest", () => {
       parse({ action: "products", locationId: "01400943", items: [{ key: "0", term: "butter", productId: "../x" }] })
     ).toHaveProperty("error");
   });
+
+  it("accepts adding UPCs and quantities to the cart, for pickup or delivery", () => {
+    expect(parse({ action: "cart-add", fulfillment: "delivery", items: [{ upc: "0001111089308", quantity: 2 }] })).toEqual({
+      action: "cart-add",
+      modality: "DELIVERY",
+      items: [{ upc: "0001111089308", quantity: 2 }],
+    });
+  });
+
+  it("refuses a cart without a fulfillment, items, or with odd UPCs or quantities", () => {
+    expect(parse({ action: "cart-add", items: [{ upc: "1", quantity: 1 }] })).toHaveProperty("error");
+    expect(parse({ action: "cart-add", fulfillment: "pickup", items: [] })).toHaveProperty("error");
+    expect(parse({ action: "cart-add", fulfillment: "pickup", items: [{ upc: "abc", quantity: 1 }] })).toHaveProperty(
+      "error"
+    );
+    expect(parse({ action: "cart-add", fulfillment: "pickup", items: [{ upc: "1", quantity: 100 }] })).toEqual({
+      error: "Quantities go from 1 to 99.",
+    });
+    expect(parse({ action: "cart-add", fulfillment: "pickup", items: [{ upc: "1", quantity: 1.5 }] })).toHaveProperty(
+      "error"
+    );
+  });
 });

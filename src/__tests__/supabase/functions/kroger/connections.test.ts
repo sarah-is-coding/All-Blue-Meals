@@ -4,6 +4,7 @@ import {
   deleteConnection,
   getConnection,
   saveConnection,
+  updateRefreshToken,
 } from "../../../../../supabase/functions/kroger/connections.ts";
 
 const URL_BASE = "https://project.supabase.co";
@@ -73,5 +74,14 @@ describe("kroger_connections", () => {
   it("fails with the status only (no user data) when the database refuses", async () => {
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json({ message: "permission denied" }, 401));
     await expect(getConnection(ACCESS, "user-1", fetchFn)).rejects.toThrow("kroger_connections read failed (401)");
+  });
+
+  it("replaces only the caller's token after Kroger rotates it", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
+    await updateRefreshToken(ACCESS, "user-1", "v1.c.d", fetchFn);
+    const [url, init] = fetchFn.mock.calls[0]!;
+    expect(String(url)).toBe(`${URL_BASE}/rest/v1/kroger_connections?user_id=eq.user-1`);
+    expect(init?.method).toBe("PATCH");
+    expect(JSON.parse(String(init?.body))).toMatchObject({ refresh_token_encrypted: "v1.c.d" });
   });
 });

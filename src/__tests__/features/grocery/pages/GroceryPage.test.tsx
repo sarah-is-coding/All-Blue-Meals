@@ -18,7 +18,12 @@ vi.mock("../../../../features/kroger/api", () => ({
   getKrogerProductOptions: vi.fn(),
   listKrogerPicks: vi.fn(),
   saveKrogerPick: vi.fn(),
+  getKrogerConnection: vi.fn(),
+  getKrogerSignInUrl: vi.fn(),
+  addToKrogerCart: vi.fn(),
 }));
+
+vi.mock("../../../../lib/openExternalPage", () => ({ openExternalPage: vi.fn() }));
 
 // The saved-plan list searches saved plans and previews the picked one.
 vi.mock("../../../../features/meal-plans/api", () => ({
@@ -58,7 +63,16 @@ import {
   searchSavedMealPlans,
 } from "../../../../features/meal-plans/api";
 import type { PlannedMeal } from "../../../../features/meal-plans/types";
-import { listKrogerPicks, matchKrogerProducts, saveKrogerPick } from "../../../../features/kroger/api";
+import {
+  addToKrogerCart,
+  getKrogerConnection,
+  getKrogerSignInUrl,
+  listKrogerPicks,
+  matchKrogerProducts,
+  saveKrogerPick,
+} from "../../../../features/kroger/api";
+import { readPendingSignIn } from "../../../../features/kroger/utils/krogerSignIn";
+import { openExternalPage } from "../../../../lib/openExternalPage";
 import type { KrogerProduct } from "../../../../features/kroger/types";
 
 const T = { timeout: 1500 };
@@ -587,6 +601,8 @@ describe("GroceryPage — Kroger", () => {
 
   beforeEach(() => {
     vi.mocked(listKrogerPicks).mockResolvedValue([]);
+    vi.mocked(getKrogerConnection).mockResolvedValue({ connected: true, connectedAt: "2026-12-07T00:00:00Z" });
+    vi.mocked(addToKrogerCart).mockImplementation(async (items) => ({ added: items.length }));
     vi.mocked(saveKrogerPick).mockImplementation(async (_userId, ingredientId, product, quantity) => ({
       ingredientId,
       productId: product.productId,
@@ -770,5 +786,37 @@ describe("GroceryPage — Kroger", () => {
         1
       )
     );
+  });
+
+  it("adds the unticked items to the Kroger cart and links to it", async () => {
+    const user = userEvent.setup();
+    renderPage(undefined, WITH_STORE);
+    await build(user);
+    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+    await user.click(await screen.findByRole("checkbox", { name: /ground beef/ }, T));
+
+    await user.click(await screen.findByRole("button", { name: "Add 1 item to Kroger cart" }, T));
+
+    expect(addToKrogerCart).toHaveBeenCalledWith([{ upc: "0001", quantity: 1 }], "pickup");
+    expect(await screen.findByText(/Added 1 item to your Kroger cart/, undefined, T)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open your Kroger cart" })).toHaveAttribute(
+      "href",
+      "https://www.kroger.com/cart"
+    );
+  });
+
+  it("asks to connect the Kroger account first, coming back to the grocery page", async () => {
+    vi.mocked(getKrogerConnection).mockResolvedValue({ connected: false, connectedAt: null });
+    vi.mocked(getKrogerSignInUrl).mockResolvedValue("https://api.kroger.com/v1/connect/oauth2/authorize?x=1");
+    const user = userEvent.setup();
+    renderPage(undefined, WITH_STORE);
+    await build(user);
+    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+
+    await user.click(await screen.findByRole("button", { name: "Connect Kroger account" }, T));
+
+    await waitFor(() => expect(openExternalPage).toHaveBeenCalledWith("https://api.kroger.com/v1/connect/oauth2/authorize?x=1"));
+    expect(readPendingSignIn()?.returnTo).toBe("/grocery");
+    expect(addToKrogerCart).not.toHaveBeenCalled();
   });
 });

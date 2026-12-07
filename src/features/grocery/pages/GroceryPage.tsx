@@ -5,6 +5,7 @@ import SavedPlanList from "../../meal-plans/components/SavedPlanList";
 import { opensSavedPlansTab } from "../../meal-plans/utils/savedPlansNavigation";
 import GroceryCalendarTab from "../components/GroceryCalendarTab";
 import GroceryListCard from "../components/GroceryListCard";
+import KrogerCartAction from "../../kroger/components/KrogerCartAction";
 import KrogerItemMatch from "../../kroger/components/KrogerItemMatch";
 import KrogerOptionsRow from "../../kroger/components/KrogerOptionsRow";
 import KrogerSetupTip from "../../kroger/components/KrogerSetupTip";
@@ -165,7 +166,20 @@ export default function GroceryPage() {
                     truncated={kroger.truncated}
                     notice={kroger.saveError}
                     onSync={kroger.sync}
-                  />
+                  >
+                    {kroger.synced && kroger.estimate ? (
+                      <KrogerCartAction
+                        plan={kroger.cart.plan}
+                        connected={kroger.cart.connected}
+                        adding={kroger.cart.adding}
+                        added={kroger.cart.added}
+                        error={kroger.cart.error}
+                        connecting={kroger.cart.connecting}
+                        onAdd={kroger.cart.add}
+                        onConnect={kroger.cart.connect}
+                      />
+                    ) : null}
+                  </KrogerSyncBar>
                 ) : (
                   <KrogerSetupTip />
                 )

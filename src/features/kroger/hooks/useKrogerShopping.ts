@@ -1,8 +1,18 @@
 import { useMemo, useState } from "react";
 import { useKrogerSettings } from "../../../lib/preferences/useKrogerSettings";
-import { useKrogerProductMatches, useSaveKrogerPick, useStartKrogerSync, type KrogerSyncItem } from "../queries";
+import { openExternalPage } from "../../../lib/openExternalPage";
+import {
+  useAddToKrogerCart,
+  useKrogerConnection,
+  useKrogerProductMatches,
+  useSaveKrogerPick,
+  useStartKrogerSignIn,
+  useStartKrogerSync,
+  type KrogerSyncItem,
+} from "../queries";
 import type { KrogerPick, KrogerProduct } from "../types";
 import { chooseProduct } from "../utils/krogerAvailability";
+import { planCart } from "../utils/krogerCart";
 import { estimateTotal, type KrogerLine } from "../utils/krogerTotals";
 
 /** A grocery item as Kroger needs it. */
@@ -34,6 +44,8 @@ export const MAX_QUANTITY = 99;
  *   next time as they're made.
  * - Which item's options row is open, and the estimated total of the
  *   unticked items (P6, P7).
+ * - Adding the unticked items to the Kroger cart (K5), or connecting the
+ *   Kroger account first.
  */
 export function useKrogerShopping({
   items,
@@ -81,6 +93,13 @@ export function useKrogerShopping({
     checked.has(index) ? [] : [{ product: productAt(index), quantity: quantityAt(index) }]
   );
 
+  // ── The cart (K5) ──────────────────────────────────────────────────────────
+  const connection = useKrogerConnection({ enabled: synced });
+  const startSignIn = useStartKrogerSignIn();
+  const addToCart = useAddToKrogerCart();
+  const [added, setAdded] = useState<{ builtAt: number; count: number } | null>(null);
+  const cartPlan = planCart(lines, settings.fulfillment);
+
   const updateLocal = (change: (state: LocalPicks) => LocalPicks) =>
     setLocal((previous) => change(previous.builtAt === builtAt ? previous : { ...NO_LOCAL, builtAt }));
 
@@ -124,6 +143,24 @@ export function useKrogerShopping({
     pick: (index: number, product: KrogerProduct) => {
       updateLocal((state) => ({ ...state, products: { ...state.products, [index]: product } }));
       remember(index, product, quantityAt(index));
+    },
+    cart: {
+      plan: cartPlan,
+      /** Null while it's being checked. */
+      connected: connection.connection ? connection.connection.connected : null,
+      adding: addToCart.isPending,
+      /** How many items the last add sent, for this build. */
+      added: added?.builtAt === builtAt ? added.count : null,
+      error: addToCart.error ? addToCart.error.message : connection.error,
+      connecting: startSignIn.isPending || startSignIn.isSuccess,
+      add: () =>
+        addToCart.mutate(
+          { items: cartPlan.items, fulfillment: settings.fulfillment },
+          { onSuccess: () => setAdded({ builtAt, count: cartPlan.itemCount }) }
+        ),
+      /** Signs in to Kroger, coming back to the grocery page (the list and
+       *  its ticks are kept on this device; picks are saved). */
+      connect: () => startSignIn.mutate("/grocery", { onSuccess: (url) => openExternalPage(url) }),
     },
     setQuantity: (index: number, quantity: number) => {
       const next = Math.min(Math.max(Math.round(quantity), 1), MAX_QUANTITY);

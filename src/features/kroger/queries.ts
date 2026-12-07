@@ -1,6 +1,8 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCurrentUserId } from "../../lib/auth/sessionContext";
+import type { KrogerFulfillment } from "../../lib/preferences/types";
 import {
+  addToKrogerCart,
   connectKroger,
   disconnectKroger,
   getKrogerConnection,
@@ -268,6 +270,28 @@ export function useSaveKrogerPick() {
     }) => {
       if (!userId) throw new Error("Sign in to use Kroger.");
       return saveKrogerPick(userId, ingredientId, product, quantity);
+    },
+  });
+}
+
+/**
+ * Adding the list to the user's Kroger cart. When it fails (often because
+ * their Kroger sign-in expired, which the function then forgets), the
+ * connection status is checked again so the page can offer to reconnect.
+ */
+export function useAddToKrogerCart() {
+  const client = useQueryClient();
+  const userId = useCurrentUserId();
+  return useMutation({
+    mutationFn: ({
+      items,
+      fulfillment,
+    }: {
+      items: ReadonlyArray<{ upc: string; quantity: number }>;
+      fulfillment: KrogerFulfillment;
+    }) => addToKrogerCart(items, fulfillment),
+    onError: () => {
+      if (userId) void client.invalidateQueries({ queryKey: krogerKeys.connection(userId) });
     },
   });
 }

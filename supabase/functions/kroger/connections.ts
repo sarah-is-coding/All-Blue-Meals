@@ -103,3 +103,20 @@ export async function deleteConnection(
   });
   if (!response.ok) throw fail("delete", response.status);
 }
+
+/** Replaces the user's encrypted token after Kroger rotated it, keeping
+ *  when they connected. */
+export async function updateRefreshToken(
+  access: AdminAccess,
+  userId: string,
+  refreshTokenEncrypted: string,
+  fetchFn: typeof fetch = fetch
+): Promise<void> {
+  const response = await fetchFn(tableUrl(access, `user_id=eq.${encodeURIComponent(userId)}`), {
+    method: "PATCH",
+    headers: headers(access, { "Content-Type": "application/json" }),
+    body: JSON.stringify({ refresh_token_encrypted: refreshTokenEncrypted, updated_at: new Date().toISOString() }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!response.ok) throw fail("update", response.status);
+}

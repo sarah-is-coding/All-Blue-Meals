@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { KrogerEstimate } from "../utils/krogerTotals";
 import { formatPrice } from "../utils/krogerTotals";
 import { MAX_SYNC_ITEMS } from "../queries";
@@ -15,6 +16,8 @@ type Props = {
   /** Something worth saying that isn't a sync error (e.g. a pick that
    *  couldn't be saved for next time). */
   notice?: string | null;
+  /** Shown under the total once synced (the cart action). */
+  children?: ReactNode;
   /** Sync the list, or once synced, refresh it (or try again after an error). */
   onSync: () => void;
 };
@@ -29,6 +32,7 @@ export default function KrogerSyncBar({
   estimate,
   truncated,
   notice = null,
+  children,
   onSync,
 }: Props) {
   return (
@@ -62,6 +66,7 @@ export default function KrogerSyncBar({
           Kroger didn't give prices for these items.
         </p>
       ) : null}
+      {children}
       {truncated ? (
         <p className="kroger-sync__note">Kroger matches the first {MAX_SYNC_ITEMS} items on a list.</p>
       ) : null}

@@ -5,6 +5,7 @@ import {
   DEFAULT_REDIRECT_URIS,
   exchangeCode,
   parseRedirectUris,
+  refreshUserToken,
   SIGN_IN_EXPIRED,
 } from "../../../../../supabase/functions/kroger/oauth.ts";
 
@@ -73,5 +74,33 @@ describe("exchangeCode", () => {
     await expect(exchangeCode(CREDENTIALS, "code", CALLBACK, fetchFn)).rejects.toMatchObject({
       message: KROGER_UNAVAILABLE,
     });
+  });
+});
+
+describe("refreshUserToken", () => {
+  it("gets a fresh access token from the stored refresh token", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json({ access_token: "access-2", expires_in: 1800 }));
+
+    await expect(refreshUserToken(CREDENTIALS, "refresh-1", fetchFn)).resolves.toEqual({
+      accessToken: "access-2",
+      refreshToken: null,
+    });
+    expect(Object.fromEntries(new URLSearchParams(String(fetchFn.mock.calls[0]?.[1]?.body)))).toEqual({
+      grant_type: "refresh_token",
+      refresh_token: "refresh-1",
+    });
+  });
+
+  it("passes on a rotated refresh token", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json({ access_token: "a", refresh_token: "refresh-2" }));
+    await expect(refreshUserToken(CREDENTIALS, "refresh-1", fetchFn)).resolves.toEqual({
+      accessToken: "a",
+      refreshToken: "refresh-2",
+    });
+  });
+
+  it("says the sign-in expired when Kroger rejects it", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json({ error: "invalid_grant" }, 400));
+    await expect(refreshUserToken(CREDENTIALS, "revoked", fetchFn)).rejects.toMatchObject({ message: SIGN_IN_EXPIRED });
   });
 });

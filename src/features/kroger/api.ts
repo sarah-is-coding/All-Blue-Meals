@@ -5,6 +5,7 @@
 import { resolveEdgeFunctionError } from "../../lib/edgeFunctionError";
 import { supabase } from "../../lib/supabaseClient";
 import type { Tables } from "../../lib/db/database.types";
+import type { KrogerFulfillment } from "../../lib/preferences/types";
 import type { KrogerConnection, KrogerMatch, KrogerPick, KrogerProduct, KrogerStoreOption } from "./types";
 import {
   readAuthorizeUrlResponse,
@@ -119,4 +120,15 @@ export async function saveKrogerPick(
     .single<PickRow>();
   if (error || !data) throw new Error("Couldn't remember that pick. It still applies to this list.", { cause: error });
   return toPick(data);
+}
+
+/** Adds products to the user's Kroger cart (their saved sign-in, on the
+ *  server). Asks them to connect again when the sign-in is gone. */
+export async function addToKrogerCart(
+  items: ReadonlyArray<{ upc: string; quantity: number }>,
+  fulfillment: KrogerFulfillment
+): Promise<{ added: number }> {
+  const data = await invokeKroger({ action: "cart-add", items, fulfillment });
+  const added = typeof data === "object" && data !== null && "added" in data ? data.added : null;
+  return { added: typeof added === "number" ? added : items.length };
 }

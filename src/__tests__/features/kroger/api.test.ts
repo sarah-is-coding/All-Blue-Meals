@@ -1,5 +1,6 @@
 import { FunctionsHttpError } from "@supabase/functions-js";
 import {
+  addToKrogerCart,
   connectKroger,
   disconnectKroger,
   getKrogerConnection,
@@ -89,5 +90,38 @@ describe("getKrogerProductOptions", () => {
     expect(invoke).toHaveBeenCalledWith("kroger", {
       body: { action: "product-options", locationId: "01400943", term: "butter", start: 5 },
     });
+  });
+});
+
+describe("addToKrogerCart", () => {
+  it("sends the UPCs, quantities, and pickup or delivery", async () => {
+    answer({ added: 2 });
+    await expect(
+      addToKrogerCart(
+        [
+          { upc: "1", quantity: 2 },
+          { upc: "2", quantity: 1 },
+        ],
+        "delivery"
+      )
+    ).resolves.toEqual({ added: 2 });
+    expect(invoke).toHaveBeenCalledWith("kroger", {
+      body: {
+        action: "cart-add",
+        items: [
+          { upc: "1", quantity: 2 },
+          { upc: "2", quantity: 1 },
+        ],
+        fulfillment: "delivery",
+      },
+    });
+  });
+
+  it("shows the function's message, e.g. to connect again", async () => {
+    const response = new Response(JSON.stringify({ error: "Connect your Kroger account to add items to your cart." }), {
+      status: 409,
+    });
+    invoke.mockResolvedValue({ data: null, error: new FunctionsHttpError(response), response });
+    await expect(addToKrogerCart([{ upc: "1", quantity: 1 }], "pickup")).rejects.toThrow("Connect your Kroger account");
   });
 });

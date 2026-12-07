@@ -9,6 +9,7 @@
 // - oauth.ts: signing a user in to Kroger (authorization code grant)
 // - tokenCrypto.ts: encrypting their refresh token
 // - connections.ts: the server-only kroger_connections table
+// - cart.ts: adding to the user's Kroger cart
 // - ../_shared/cors.ts: which sites may call this function
 //
 // verify_jwt is on (the default), so only signed-in users reach this code.
@@ -17,13 +18,21 @@
 
 import { corsHeaders, parseAllowedOrigins } from "../_shared/cors.ts";
 import { getCallerId, publicKeyFrom } from "./caller.ts";
-import { adminAccessFrom, deleteConnection, getConnection, saveConnection, type AdminAccess } from "./connections.ts";
+import { addToCart, NOT_CONNECTED } from "./cart.ts";
+import {
+  adminAccessFrom,
+  deleteConnection,
+  getConnection,
+  saveConnection,
+  updateRefreshToken,
+  type AdminAccess,
+} from "./connections.ts";
 import { createAppTokenProvider, KROGER_UNAVAILABLE, KrogerError } from "./krogerClient.ts";
 import { findStoresNear } from "./locations.ts";
 import { matchProducts, productOptionsPage } from "./products.ts";
-import { buildAuthorizeUrl, exchangeCode, parseRedirectUris } from "./oauth.ts";
+import { buildAuthorizeUrl, exchangeCode, parseRedirectUris, refreshUserToken, SIGN_IN_EXPIRED } from "./oauth.ts";
 import { type KrogerRequest, parseKrogerRequest } from "./request.ts";
-import { encryptToken, importTokenKey } from "./tokenCrypto.ts";
+import { decryptToken, encryptToken, importTokenKey } from "./tokenCrypto.ts";
 
 const allowedOrigins = parseAllowedOrigins(Deno.env.get("ALLOWED_ORIGINS"));
 const redirectUris = parseRedirectUris(Deno.env.get("KROGER_REDIRECT_URIS"));
@@ -75,6 +84,40 @@ async function handle(request: KrogerRequest, userId: string, setup: Setup): Pro
     case "disconnect":
       await deleteConnection(setup.adminAccess, userId);
       return { connected: false, connectedAt: null };
+    case "cart-add": {
+      const accessToken = await userAccessToken(userId, setup);
+      await addToCart(accessToken, request.items, request.modality);
+      return { added: request.items.length };
+    }
+  }
+}
+
+/**
+ * The user's Kroger access token, from their stored sign-in. A missing,
+ * unreadable, or rejected sign-in is forgotten, and the app is told to
+ * connect again (409).
+ */
+async function userAccessToken(userId: string, setup: Setup): Promise<string> {
+  const row = await getConnection(setup.adminAccess, userId);
+  if (!row) throw new KrogerError(NOT_CONNECTED, 409, null);
+  const key = await importTokenKey(setup.tokenKeyText);
+  const refreshToken = await decryptToken(key, row.refreshTokenEncrypted, userId);
+  if (!refreshToken) {
+    await deleteConnection(setup.adminAccess, userId);
+    throw new KrogerError(NOT_CONNECTED, 409, null);
+  }
+  try {
+    const tokens = await refreshUserToken(setup.credentials, refreshToken);
+    if (tokens.refreshToken && tokens.refreshToken !== refreshToken) {
+      await updateRefreshToken(setup.adminAccess, userId, await encryptToken(key, tokens.refreshToken, userId));
+    }
+    return tokens.accessToken;
+  } catch (error) {
+    if (error instanceof KrogerError && error.message === SIGN_IN_EXPIRED) {
+      await deleteConnection(setup.adminAccess, userId);
+      throw new KrogerError(NOT_CONNECTED, 409, error.krogerStatus);
+    }
+    throw error;
   }
 }
 
