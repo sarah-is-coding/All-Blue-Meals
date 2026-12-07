@@ -33,10 +33,12 @@ describe("KrogerCartAction", () => {
     expect(screen.getByRole("button", { name: "Add 12 items again" })).toBeEnabled();
   });
 
-  it("explains items left out or added once", () => {
+  // Behavior change: items sharing a product are still added once, but the
+  // note saying so was removed at the owner's request.
+  it("explains items left out, but not items sharing a product", () => {
     render(<KrogerCartAction {...props({ plan: { items: [], itemCount: 10, unavailable: 2, merged: 1 } })} />);
     expect(screen.getByText("2 items not available right now won't be added.")).toBeInTheDocument();
-    expect(screen.getByText("1 item shares a product with another item, so it's added once.")).toBeInTheDocument();
+    expect(screen.queryByText(/share/)).not.toBeInTheDocument();
   });
 
   it("offers to connect the Kroger account when it isn't", async () => {

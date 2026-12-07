@@ -49,13 +49,9 @@ export default function KrogerCartAction({
     );
   }
 
+  // (Items sharing a product still go to the cart once, but without a note.)
   const notes = [
     plan.unavailable > 0 ? `${items(plan.unavailable)} not available right now won't be added.` : null,
-    plan.merged > 0
-      ? plan.merged === 1
-        ? "1 item shares a product with another item, so it's added once."
-        : `${plan.merged} items share a product with another item, so they're added once.`
-      : null,
   ].filter((note): note is string => note !== null);
 
   return (
