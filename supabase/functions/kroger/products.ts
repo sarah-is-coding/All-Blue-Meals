@@ -33,6 +33,9 @@ export type KrogerMatch = {
   options: KrogerProduct[];
   /** How many products matched in all ("+N options" uses this). */
   total: number;
+  /** The term that found these, when a shorter one had to be tried
+   *  ("parsley" for "flat-leaf parsley"); otherwise absent. */
+  searchedTerm?: string;
 };
 
 export const OPTIONS_PER_ITEM = 5;
@@ -97,6 +100,45 @@ export function mapProducts(body: unknown): KrogerMatch {
 /** Kroger needs at least 3 characters to search. */
 export const isSearchable = (term: string): boolean => term.trim().length >= 3;
 
+/** "mushrooms" → "mushroom", "tomatoes" → "tomato", "berries" → "berry";
+ *  other words unchanged. */
+export function singular(word: string): string {
+  const lower = word.toLowerCase();
+  if (lower.endsWith("ies") && word.length > 4) return `${word.slice(0, -3)}y`;
+  if (lower.endsWith("oes") || lower.endsWith("ches") || lower.endsWith("shes")) return word.slice(0, -2);
+  // Not plurals: "asparagus", "hummus", "swiss", "glass", "pastis".
+  if (/(us|ss|is)$/.test(lower)) return word;
+  if (lower.endsWith("s") && word.length > 3) return word.slice(0, -1);
+  return word;
+}
+
+/**
+ * Other terms to try when a name finds nothing, most specific first: the
+ * same name with its last word singular ("oyster mushroom"), since Kroger's
+ * search can miss a plural; then the last two words, then the last word
+ * ("cheese tortellini", "tortellini"), since it gives up on long, specific
+ * names. At most three, each searchable and different.
+ */
+export function fallbackTerms(term: string): string[] {
+  // Hyphenated words stay whole ("flat-leaf" isn't a product on its own).
+  const words = term.trim().split(/\s+/).filter(Boolean);
+  const last = words[words.length - 1] ?? "";
+  const candidates = [
+    [...words.slice(0, -1), singular(last)].join(" "),
+    words.slice(-2).join(" "),
+    words.slice(-1).join(" "),
+  ];
+  const tried = new Set([term.trim().toLowerCase()]);
+  const result: string[] = [];
+  for (const candidate of candidates) {
+    const key = candidate.toLowerCase();
+    if (!isSearchable(candidate) || tried.has(key)) continue;
+    tried.add(key);
+    result.push(candidate);
+  }
+  return result;
+}
+
 /**
  * Searches each term at the store; results by the caller's keys. A term that
  * can't be searched, or whose search fails, gets no options. Kroger being
@@ -111,11 +153,7 @@ export async function matchProducts(
   const results: Record<string, KrogerMatch> = {};
   const queue = [...items];
 
-  const searchOne = async ({ key, term }: { key: string; term: string }) => {
-    if (!isSearchable(term)) {
-      results[key] = { options: [], total: 0 };
-      return;
-    }
+  const search = async (term: string): Promise<KrogerMatch> => {
     try {
       const body = await getWithAppToken(
         "/products",
@@ -127,11 +165,24 @@ export async function matchProducts(
         getAppToken,
         fetchFn
       );
-      results[key] = mapProducts(body);
+      return mapProducts(body);
     } catch (error) {
       if (error instanceof KrogerError && error.krogerStatus === 429) throw error;
-      results[key] = { options: [], total: 0 };
+      return { options: [], total: 0 };
     }
+  };
+
+  const searchOne = async ({ key, term }: { key: string; term: string }) => {
+    let match: KrogerMatch = isSearchable(term) ? await search(term) : { options: [], total: 0 };
+    // Nothing found: try the other terms, at most three more calls.
+    for (const shorter of match.options.length === 0 ? fallbackTerms(term) : []) {
+      const retry = await search(shorter);
+      if (retry.options.length > 0) {
+        match = { ...retry, searchedTerm: shorter };
+        break;
+      }
+    }
+    results[key] = match;
   };
 
   const worker = async () => {
@@ -139,25 +190,4 @@ export async function matchProducts(
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
   return results;
-}
-
-/**
- * Counts for the logs: how many of the returned products Kroger reported as
- * in stock, low, out of stock, or without a stock level, and how many can be
- * picked up or delivered. Counts only: no product names, terms, or user data.
- */
-export function summarizeAvailability(matches: Record<string, KrogerMatch>): string {
-  const products = Object.values(matches).flatMap((match) => match.options);
-  const count = (test: (product: KrogerProduct) => boolean) => products.filter(test).length;
-  return [
-    `${products.length} products`,
-    `stock HIGH ${count((p) => p.stockLevel === "HIGH")}`,
-    `LOW ${count((p) => p.stockLevel === "LOW")}`,
-    `OUT ${count((p) => p.stockLevel === "TEMPORARILY_OUT_OF_STOCK")}`,
-    `none ${count((p) => p.stockLevel === null)}`,
-    `curbside ${count((p) => p.fulfillment?.curbside === true)}`,
-    `delivery ${count((p) => p.fulfillment?.delivery === true)}`,
-    `instore ${count((p) => p.fulfillment?.instore === true)}`,
-    `no fulfillment ${count((p) => p.fulfillment === null)}`,
-  ].join(", ");
 }

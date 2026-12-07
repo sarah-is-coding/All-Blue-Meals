@@ -94,7 +94,10 @@ export default function GroceryPage() {
   const products = useKrogerProductMatches(kroger.store?.locationId ?? null, krogerTerms, krogerSynced);
   // Ticked items aren't bought, so they're left out of the total (P7).
   const estimate = products.matches
-    ? estimateTotal(products.matches.filter((_, index) => !grocery.checked.has(index)))
+    ? estimateTotal(
+        products.matches.filter((_, index) => !grocery.checked.has(index)),
+        kroger.fulfillment
+      )
     : null;
 
   const handleGenerate = () => {
@@ -176,7 +179,7 @@ export default function GroceryPage() {
               }
               renderItemExtra={(index) => {
                 const match = products.matches?.[index];
-                return match ? <KrogerItemMatch match={match} /> : null;
+                return match ? <KrogerItemMatch match={match} fulfillment={kroger.fulfillment} /> : null;
               }}
             />
           </div>

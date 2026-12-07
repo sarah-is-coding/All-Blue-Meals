@@ -9,6 +9,8 @@ const product = (regularPrice: number | null, salePrice: number | null = null): 
   size: "",
   regularPrice,
   salePrice,
+  stockLevel: "HIGH",
+  availableFor: { pickup: true, delivery: true },
 });
 const match = (top: KrogerProduct | null): KrogerMatch => ({ options: top ? [top] : [], total: top ? 3 : 0 });
 
@@ -19,14 +21,29 @@ describe("Kroger totals", () => {
     expect(priceOf(product(null))).toBeNull();
   });
 
-  it("adds the top matches' prices to the cent, counting items without a price", () => {
+  it("adds the chosen products' prices to the cent, counting items without a price", () => {
     expect(
-      estimateTotal([match(product(0.1)), match(product(0.2)), match(product(4.29, 3.99)), match(product(null)), match(null), undefined])
-    ).toEqual({ total: 4.29, priced: 3, unpriced: 1 });
+      estimateTotal(
+        [match(product(0.1)), match(product(0.2)), match(product(4.29, 3.99)), match(product(null)), match(null), undefined],
+        "pickup"
+      )
+    ).toEqual({ total: 4.29, priced: 3, unpriced: 1, unavailable: 0 });
+  });
+
+  it("leaves out products that are out of stock or can't be had the user's way", () => {
+    const out = { ...product(5), stockLevel: "TEMPORARILY_OUT_OF_STOCK" as const };
+    const deliveryOnly = { ...product(7), availableFor: { pickup: false, delivery: true } };
+    expect(estimateTotal([match(out), match(deliveryOnly), match(product(1))], "pickup")).toEqual({
+      total: 1,
+      priced: 1,
+      unpriced: 0,
+      unavailable: 2,
+    });
+    expect(estimateTotal([match(deliveryOnly)], "delivery")).toMatchObject({ total: 7, unavailable: 0 });
   });
 
   it("is zero for nothing", () => {
-    expect(estimateTotal([])).toEqual({ total: 0, priced: 0, unpriced: 0 });
+    expect(estimateTotal([], "pickup")).toEqual({ total: 0, priced: 0, unpriced: 0, unavailable: 0 });
   });
 
   it("formats dollars", () => {

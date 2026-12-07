@@ -1,7 +1,7 @@
 // The kroger edge function's answers, checked before use (they arrive as
 // unknown JSON).
 
-import type { KrogerConnection, KrogerMatch, KrogerProduct, KrogerStoreOption } from "../types";
+import type { KrogerConnection, KrogerMatch, KrogerProduct, KrogerStockLevel, KrogerStoreOption } from "../types";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -44,6 +44,14 @@ export function readAuthorizeUrlResponse(data: unknown): string {
 const priceOrNull = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
 
+const STOCK_LEVELS: readonly string[] = ["HIGH", "LOW", "TEMPORARILY_OUT_OF_STOCK"];
+const isStockLevel = (value: unknown): value is KrogerStockLevel =>
+  typeof value === "string" && STOCK_LEVELS.includes(value);
+
+/** Kroger's pickup is "curbside". */
+const availableFor = (value: unknown): KrogerProduct["availableFor"] =>
+  isRecord(value) ? { pickup: value.curbside === true, delivery: value.delivery === true } : null;
+
 const toProduct = (value: unknown): KrogerProduct | null =>
   isRecord(value) &&
   typeof value.productId === "string" &&
@@ -60,6 +68,8 @@ const toProduct = (value: unknown): KrogerProduct | null =>
         size: typeof value.size === "string" ? value.size : "",
         regularPrice: priceOrNull(value.regularPrice),
         salePrice: priceOrNull(value.salePrice),
+        stockLevel: isStockLevel(value.stockLevel) ? value.stockLevel : null,
+        availableFor: availableFor(value.fulfillment),
       }
     : null;
 
@@ -72,7 +82,8 @@ export function readMatchesResponse(data: unknown): Record<string, KrogerMatch> 
     if (!isRecord(raw) || !Array.isArray(raw.options)) continue;
     const options = raw.options.map(toProduct).filter((product): product is KrogerProduct => product !== null);
     const total = typeof raw.total === "number" && raw.total >= options.length ? raw.total : options.length;
-    result[key] = { options, total };
+    const searchedTerm = typeof raw.searchedTerm === "string" && raw.searchedTerm ? raw.searchedTerm : undefined;
+    result[key] = searchedTerm ? { options, total, searchedTerm } : { options, total };
   }
   return result;
 }

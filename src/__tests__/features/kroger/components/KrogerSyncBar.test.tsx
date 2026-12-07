@@ -26,7 +26,7 @@ describe("KrogerSyncBar", () => {
   });
 
   it("shows the estimated total, and items without a price, once synced", () => {
-    render(<KrogerSyncBar {...props({ synced: true, estimate: { total: 43.18, priced: 12, unpriced: 2 } })} />);
+    render(<KrogerSyncBar {...props({ synced: true, estimate: { total: 43.18, priced: 12, unpriced: 2, unavailable: 0 } })} />);
     expect(screen.getByRole("status")).toHaveTextContent(
       "Estimated total $43.18 for 12 items at Kroger prices, plus 2 items without a price."
     );
@@ -35,7 +35,7 @@ describe("KrogerSyncBar", () => {
   it("refreshes once synced", async () => {
     const user = userEvent.setup();
     const onSync = vi.fn();
-    render(<KrogerSyncBar {...props({ synced: true, onSync, estimate: { total: 1, priced: 1, unpriced: 0 } })} />);
+    render(<KrogerSyncBar {...props({ synced: true, onSync, estimate: { total: 1, priced: 1, unpriced: 0, unavailable: 0 } })} />);
 
     await user.click(screen.getByRole("button", { name: "Refresh sync" }));
     expect(onSync).toHaveBeenCalledTimes(1);

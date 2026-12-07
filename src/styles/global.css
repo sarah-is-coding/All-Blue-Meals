@@ -16,6 +16,9 @@
   --color-accent-soft: #fb923c;
   --color-info: #3b82f6;
   --color-danger: #b91c1c;
+  /* Text for warnings ("Low stock"): amber dark enough to read on
+     --color-bg-warm (about 5:1). */
+  --color-warning: #b45309;
   --color-white: #ffffff;
 
   --color-bg-base: #f8fafc;
@@ -36,6 +39,7 @@
   --alpha-brand-dark-85: rgba(13, 148, 136, 0.85);
   --alpha-brand-dark-95: rgba(13, 148, 136, 0.95);
 
+  --alpha-danger-10: rgba(185, 28, 28, 0.1);
   --alpha-slate-33: rgba(148, 163, 184, 0.33);
   --alpha-slate-36: rgba(148, 163, 184, 0.36);
   --alpha-slate-38: rgba(148, 163, 184, 0.38);

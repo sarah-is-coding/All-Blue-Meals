@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { KROGER_BUSY } from "../../../../../supabase/functions/kroger/krogerClient.ts";
 import {
+  fallbackTerms,
   mapProducts,
   matchProducts,
-  summarizeAvailability,
+  singular,
 } from "../../../../../supabase/functions/kroger/products.ts";
 
 const BUTTER = {
@@ -97,7 +98,7 @@ describe("matchProducts", () => {
       "01400943",
       [
         { key: "a", term: "ok" },
-        { key: "b", term: "eggs" },
+        { key: "b", term: "milk" },
         { key: "c", term: "butter" },
       ],
       getAppToken,
@@ -124,17 +125,61 @@ describe("stock and fulfillment", () => {
     }).options;
     expect(product).toMatchObject({ stockLevel: null, fulfillment: null });
   });
+});
 
-  it("summarizes availability as counts only", () => {
-    const { options } = mapProducts({
-      data: [
-        BUTTER,
-        { ...BUTTER, items: [{ inventory: { stockLevel: "TEMPORARILY_OUT_OF_STOCK" } }] },
-        { ...BUTTER, items: [{}] },
-      ],
-    });
-    expect(summarizeAvailability({ a: { options, total: 3 } })).toBe(
-      "3 products, stock HIGH 0, LOW 1, OUT 1, none 1, curbside 1, delivery 0, instore 1, no fulfillment 2"
-    );
+describe("fallbackTerms", () => {
+  it("tries the singular first, then the last two words, then the last word", () => {
+    expect(fallbackTerms("oyster mushrooms")).toEqual(["oyster mushroom", "mushrooms"]);
+    expect(fallbackTerms("refrigerated three cheese tortellini")).toEqual(["cheese tortellini", "tortellini"]);
+    expect(fallbackTerms("flat-leaf parsley")).toEqual(["parsley"]);
+    expect(fallbackTerms("cherry tomatoes")).toEqual(["cherry tomato", "tomatoes"]);
+  });
+
+  it("has nothing to try for one singular word, or words too short to search", () => {
+    expect(fallbackTerms("asparagus")).toEqual([]);
+    expect(fallbackTerms("bok ch")).toEqual([]);
+  });
+
+  it("makes words singular", () => {
+    expect(["mushrooms", "tomatoes", "berries", "peaches", "glass", "asparagus", "hummus", "gas"].map(singular)).toEqual([
+      "mushroom",
+      "tomato",
+      "berry",
+      "peach",
+      "glass",
+      "asparagus",
+      "hummus",
+      "gas",
+    ]);
+  });
+});
+
+describe("matchProducts: retrying shorter terms", () => {
+  const getAppToken = () => Promise.resolve("tok");
+  const empty = () => new Response(JSON.stringify({ data: [], meta: { pagination: { total: 0 } } }));
+  const termOf = (call: Parameters<typeof fetch>) => new URL(String(call[0])).searchParams.get("filter.term");
+
+  it("retries with a shorter term when nothing matched, and says which found it", async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(empty())
+      .mockResolvedValueOnce(answer([BUTTER], 8));
+
+    const matches = await matchProducts("01400943", [{ key: "0", term: "oyster mushrooms" }], getAppToken, fetchFn);
+
+    expect(fetchFn.mock.calls.map(termOf)).toEqual(["oyster mushrooms", "oyster mushroom"]);
+    expect(matches["0"]).toMatchObject({ total: 8, searchedTerm: "oyster mushroom" });
+  });
+
+  it("makes at most three more searches, and none when the name matched", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockImplementation(async () => empty());
+    // Tries "fresh cheese tortellini pack", "tortellini packs", "packs".
+    await matchProducts("01400943", [{ key: "0", term: "fresh cheese tortellini packs" }], getAppToken, fetchFn);
+    expect(fetchFn).toHaveBeenCalledTimes(4);
+
+    const found = vi.fn<typeof fetch>().mockImplementation(async () => answer([BUTTER]));
+    const matches = await matchProducts("01400943", [{ key: "0", term: "flat-leaf parsley" }], getAppToken, found);
+    expect(found).toHaveBeenCalledTimes(1);
+    expect(matches["0"]?.searchedTerm).toBeUndefined();
   });
 });

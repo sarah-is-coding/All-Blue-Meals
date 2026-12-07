@@ -7,7 +7,8 @@ Status: **In progress.** K1 (store picker) is built; see Progress.
 | Step | Status |
 |---|---|
 | Before K1 | Done 2026-12-06: Public app registered (Production), both P10 redirect URIs accepted (including `http://localhost`), three secrets set. No call limits or terms on ads, branding, or caching were seen on the app page; still unchecked |
-| K3: Sync with Kroger | Done on `feature/kroger`; function deployed 2026-12-07. The `kroger_product_picks` table moved to K4: nothing is remembered until a user picks a product in the sheet, and grocery items first need their ingredient id (they only carry the name today) |
+| Stock and fuller matches | Done 2026-12-07, function deployed. See D5 |
+| K3: Sync with Kroger | Done on `feature/kroger`; function deployed 2026-12-07. The `kroger_product_picks` table moved to K4: nothing is remembered until a user picks a product in the options row, and grocery items first need their ingredient id (they only carry the name today) |
 | K2: connect a Kroger account | Done on `feature/kroger`. Migration applied and function deployed 2026-12-07. Checked: `anon` and `authenticated` have no privileges on `kroger_connections` and the Data API refuses the browser key (401); `service_role` keeps access; advisors unchanged. Confirmed by hand 2026-12-07: a real Kroger account connected from localhost. PKCE not used: the code is exchanged on the server with the client secret, and `state` guards the callback (Kroger's PKCE support is unverified) |
 | K1: store picker | Done on `feature/kroger`. Migration applied to production and `kroger` function deployed 2026-12-06; advisors unchanged (no new items) |
 
@@ -58,13 +59,14 @@ dashboard in PR K1 and update this file.
 |---|---|
 | P1 | **Kroger only shows for users who set it up.** Users without a store see a short, dismissible tip on the grocery page ("Shop at Kroger? Set up your store →") linking to `/preferences#kroger`. Dismissing it hides it on that device (`localStorage`, keyed by user id). |
 | P2 | **Users stay signed in to Kroger.** One sign-in, then sending just works. Preferences has a Disconnect button. If Kroger rejects the stored sign-in, the app says so and asks the user to connect again. |
-| P3 | **The top match is pre-picked**, shown with its price and "+N options". Tapping the item opens a bottom sheet with the other options and a search box, where the user can pick another product. |
-| P4 | **Quantity defaults to 1**, with − / + in the sheet. The chosen product and quantity are remembered per ingredient, so they're used automatically next time. |
+| P3 | **The top match is pre-picked**, shown with its price and "+N options". Tapping "+N options" toggles open a row under the item that **scrolls sideways** through the other products (cards with a small photo, name, size, price), loading more as the user nears the end. A search box in that row finds other products. Tapping a card picks it. (Changed 2026-12-07 from a bottom sheet listing options vertically, which took too much space.) |
+| P4 | **Quantity defaults to 1**, with − / + in the open options row. The chosen product and quantity are remembered per ingredient, so they're used automatically next time. |
 | P5 | **Pickup or delivery is a user preference** (default pickup), set next to the store. |
 | P6 | **Prices and an estimated total come only from Kroger** (the Products API for the chosen store). Sale price is shown when there is one. Items without a Kroger price are left out of the total, which says "plus N items without a price". Labelled "Estimated". |
-| P7 | **Every unticked item is sent.** Ticked items are left out of the cart, stay visible (greyed) with their match, and the button count follows the ticks. No "skip" control in the sheet: ticking is how to skip. |
+| P7 | **Every unticked item is sent.** Ticked items are left out of the cart, stay visible (greyed) with their match, and the button count follows the ticks. No "skip" control in the options row: ticking is how to skip. |
 | P8 | **Two buttons: "Sync with Kroger" and "Add to Kroger cart".** Sync matches the list and loads prices; nothing is searched until it's tapped. Add to cart sends the unticked, matched items. Changing the list (building a new one) clears the sync. |
-| P9 | **Product picking happens on the grocery page**, in a bottom sheet, not on a separate page. The list isn't saved, so a separate page would have to carry it and could lose it on Back. |
+| P9 | **Product picking happens on the grocery page**, inline under the item (P3), not on a separate page. The list isn't saved, so a separate page would have to carry it and could lose it on Back. |
+| P11 | **Product photos only in the options row** (K4), not on the list's cards: a long list would load a photo per item on every sync, slow on phone data. Kroger's image URLs are shown directly (`loading="lazy"`, the smallest size that looks sharp), never stored, so the text-first storage rule holds. Kroger's terms on displaying images are still unchecked. |
 | P10 | **Redirect URLs:** `https://www.allbluemeals.com/kroger/callback` and `http://localhost:5173/kroger/callback`. The bare `allbluemeals.com` redirects to www (see D3 in [the evaluation plan](../principles/evaluations/2026-11-24-plan.md)), so www is the address the browser is on. |
 
 ### D1: Storing Kroger sign-ins: a locked table, encrypted tokens
@@ -169,7 +171,7 @@ And in AGENTS.md → Table ownership patterns, a new bullet:
 - New feature `src/features/kroger/` (`types.ts`, `api.ts`, `queries.ts`,
   `components/`, `utils/`, `README.md`). Its components take plain props
   (item name, ingredient id, amount), so it imports no other feature.
-- `featureDependencies`: `grocery → kroger` (sync bar, matched rows, sheet)
+- `featureDependencies`: `grocery → kroger` (sync bar, matched rows, options row)
   and `preferences → kroger` (the Kroger settings section). No cycle:
   `kroger` imports nothing.
 - `/kroger/callback` is a small route page in `features/kroger/pages/`. It
@@ -201,6 +203,32 @@ The Products limit is shared by every user of the app, so:
 - If Kroger answers 429, show "Kroger is busy, try again later" and log it.
   If this ever happens in practice, add a per-user daily cap (a small
   counter table), not before.
+
+### D5: Out-of-stock products and names that find nothing (measured)
+
+A real sync on 2026-12-07 (39 items, Kroger - W Broad) answered two
+questions the docs couldn't:
+
+- **Kroger's search includes out-of-stock products.** Of the 166 products
+  returned, 123 were HIGH stock, 11 LOW, **24 TEMPORARILY_OUT_OF_STOCK**, and
+  8 had no level; 156 could be picked up (Kroger's `curbside`) or delivered.
+  The `instore` flag was false for all, so it's ignored. Decision: the
+  item's product is Kroger's best match that can be bought now (in stock,
+  and available for the user's pickup/delivery choice), falling back to the
+  best match; low stock and unavailable products are labelled; unavailable
+  ones are left out of the total and counted ("1 not available right now").
+  Switching can change the kind of product (fresh Thai basil out of stock →
+  dried basil), so the card says "First choice out of stock" (decided
+  2026-12-07: switch and say so, rather than show the out-of-stock one).
+- **Long, specific names find nothing** ("flat-leaf parsley", "oyster
+  mushrooms", "refrigerated three cheese tortellini"). Decision: when a name
+  finds nothing, try it with its last word singular ("oyster mushroom"),
+  then its last two words, then its last word (at most three more calls;
+  "-us", "-ss", "-is" words aren't made singular); the item says which term
+  found it ("Searched “parsley”"). The singular came after "mushrooms" alone
+  matched baby bellas.
+  Wrong matches ("parmesan rind" → a panko coating mix) are fixed by hand in
+  K4's options row.
 
 ## Steps
 
@@ -280,13 +308,28 @@ plan: **S** under a day, **M** one to two days, **L** a few days.
    catalog `ingredientId` (the merge already groups by it), so a pick can be
    remembered per ingredient; K3's sync then loads remembered picks instead
    of searching for them.
-1. Bottom sheet component (`kroger-product-sheet`): the item and amount
-   needed, a search box (debounced, `useDebouncedValue`), options with
-   size and price, quantity − / +, "Use this product".
-2. Choosing saves the pick (upsert into `kroger_product_picks`) and updates
-   the row. Accessible as a dialog: focus moves in and back, Escape closes.
-3. Tests: the full journey (open → search → pick → quantity → row
-   updated → pick remembered on next sync).
+1. Function: `products` also returns each product's photo (the front
+   view's smallest sharp size, from Kroger's `images`; only
+   `https://www.kroger.com/` URLs). A new `product-options` action pages
+   through one item's matches (`filter.start`, 10 at a time) or searches a
+   term the user typed.
+2. Options row (`kroger-options`), toggled by the "+N options" chip (a
+   button with `aria-expanded`): a horizontal, scroll-snapping row of
+   product cards (photo, name clamped to two lines, size, price; the picked
+   one marked). The first cards are the sync's matches; when the user
+   scrolls near the end (an IntersectionObserver on the last card), the next
+   page loads (`useInfiniteQuery`), until Kroger has no more. Photos use
+   `loading="lazy"` with a fixed size, so nothing jumps. A search box above
+   the row (debounced, `useDebouncedValue`) replaces the row with results;
+   "No match at Kroger" items open straight to it. Quantity − / + sits under
+   the row.
+3. Tapping a card picks it: saves the pick (upsert into
+   `kroger_product_picks`, with the quantity), updates the item's card and
+   the estimated total (price × quantity). Keyboard: the row is a list of
+   buttons, arrow keys scroll it, Escape closes it.
+4. Tests: the full journey (open → scroll loads more → pick → quantity →
+   card and total updated → pick remembered on the next sync), search, a
+   "no match" item, and closing.
 
 ### K5: Add to Kroger cart (M)
 

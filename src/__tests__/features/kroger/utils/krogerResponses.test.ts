@@ -58,17 +58,38 @@ describe("readMatchesResponse", () => {
     regularPrice: 4.29,
     salePrice: null,
   };
+  const READ = { ...BUTTER, stockLevel: null, availableFor: null };
 
   it("reads matches by key, dropping malformed products", () => {
     expect(
       readMatchesResponse({ matches: { "0": { options: [BUTTER, { productId: "" }], total: 9 }, "1": "nope" } })
-    ).toEqual({ "0": { options: [BUTTER], total: 9 } });
+    ).toEqual({ "0": { options: [READ], total: 9 } });
+  });
+
+  it("reads stock, pickup (Kroger's curbside) and delivery, and the shorter term searched", () => {
+    expect(
+      readMatchesResponse({
+        matches: {
+          a: {
+            options: [{ ...BUTTER, stockLevel: "LOW", fulfillment: { curbside: true, delivery: false, instore: false } }],
+            total: 1,
+            searchedTerm: "parsley",
+          },
+        },
+      })
+    ).toEqual({
+      a: {
+        options: [{ ...BUTTER, stockLevel: "LOW", availableFor: { pickup: true, delivery: false } }],
+        total: 1,
+        searchedTerm: "parsley",
+      },
+    });
   });
 
   it("treats odd prices as none and a short total as the option count", () => {
     expect(
       readMatchesResponse({ matches: { a: { options: [{ ...BUTTER, regularPrice: "4.29", salePrice: -1 }], total: 0 } } })
-    ).toEqual({ a: { options: [{ ...BUTTER, regularPrice: null, salePrice: null }], total: 1 } });
+    ).toEqual({ a: { options: [{ ...READ, regularPrice: null, salePrice: null }], total: 1 } });
   });
 
   it.each([null, {}, { matches: [] }])("is empty for %j", (data) => {

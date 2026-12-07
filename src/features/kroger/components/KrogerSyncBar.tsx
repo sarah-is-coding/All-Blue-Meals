@@ -42,7 +42,7 @@ export default function KrogerSyncBar({ storeName, synced, syncing, error, estim
           {estimate.unpriced > 0
             ? `, plus ${estimate.unpriced} ${estimate.unpriced === 1 ? "item" : "items"} without a price`
             : ""}
-          .
+          {estimate.unavailable > 0 ? ` (${estimate.unavailable} not available right now)` : ""}.
         </p>
       ) : null}
       {estimate && estimate.priced === 0 && estimate.unpriced > 0 ? (

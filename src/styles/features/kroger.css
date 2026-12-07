@@ -236,13 +236,39 @@
   color: var(--color-muted-soft);
 }
 
-.kroger-match__size::after {
-  content: "·";
-  margin-left: 0.4rem;
+/* Stock: amber when low, red when it can't be bought now. */
+.kroger-match__stock {
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
-.kroger-match__size:last-child::after {
-  content: none;
+.kroger-match__stock--low {
+  background: var(--color-bg-warm);
+  color: var(--color-warning);
+}
+
+.kroger-match__stock--out,
+.kroger-match__stock--not-for-fulfillment {
+  background: var(--alpha-danger-10);
+  color: var(--color-danger);
+}
+
+/* A product that can't be bought now: its price isn't in the total. */
+.kroger-match--unavailable .kroger-match__name,
+.kroger-match--unavailable .kroger-match__price {
+  color: var(--color-muted-soft);
+}
+
+.kroger-match__searched {
+  font-style: italic;
+}
+
+/* The product shown isn't Kroger's first choice: worth a look. */
+.kroger-match__switched {
+  font-weight: 600;
+  color: var(--color-warning);
 }
 
 /* Becomes a button in K4 (choosing another product); styled as a chip now. */

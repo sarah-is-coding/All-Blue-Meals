@@ -19,13 +19,23 @@ export type KrogerProduct = {
   regularPrice: number | null;
   /** The sale price, only when lower than the regular price. */
   salePrice: number | null;
+  /** Kroger's stock level at the store; null when Kroger doesn't say. */
+  stockLevel: KrogerStockLevel | null;
+  /** Whether it can be picked up or delivered from the store; null when
+   *  Kroger doesn't say. */
+  availableFor: { pickup: boolean; delivery: boolean } | null;
 };
+
+export type KrogerStockLevel = "HIGH" | "LOW" | "TEMPORARILY_OUT_OF_STOCK";
 
 /** The products matching one grocery item: the best first, and how many
  *  matched in all. */
 export type KrogerMatch = {
   options: KrogerProduct[];
   total: number;
+  /** The shorter term that found these, when the item's name found
+   *  nothing ("parsley" for "flat-leaf parsley"). */
+  searchedTerm?: string;
 };
 
 /** Whether the user's Kroger account is connected (so items can be added

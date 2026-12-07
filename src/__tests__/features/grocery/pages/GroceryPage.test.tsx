@@ -577,6 +577,8 @@ describe("GroceryPage — Kroger", () => {
     size: "",
     regularPrice,
     salePrice,
+    stockLevel: "HIGH",
+    availableFor: { pickup: true, delivery: true },
   });
 
   beforeEach(() => {
@@ -659,5 +661,30 @@ describe("GroceryPage — Kroger", () => {
     expect(await screen.findByRole("alert", undefined, { timeout: 3000 })).toHaveTextContent("Kroger is busy");
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Mission Flour Tortillas", undefined, T)).toBeInTheDocument();
+  });
+
+  it("passes over an out-of-stock match for one that's in stock, and labels one that can't be had", async () => {
+    vi.mocked(matchKrogerProducts).mockResolvedValue({
+      "0": {
+        options: [
+          { ...product("Out Of Stock Tortillas", 1.0), stockLevel: "TEMPORARILY_OUT_OF_STOCK" },
+          product("Mission Flour Tortillas", 3.49),
+        ],
+        total: 6,
+      },
+      "1": { options: [{ ...product("Delivery Only Beef", 5.99), availableFor: { pickup: false, delivery: true } }], total: 1 },
+    });
+    const user = userEvent.setup();
+    renderPage(undefined, WITH_STORE);
+    await build(user);
+    await user.click(await screen.findByRole("button", { name: "Sync with Kroger" }, T));
+
+    expect(await screen.findByText("Mission Flour Tortillas", undefined, T)).toBeInTheDocument();
+    expect(screen.queryByText("Out Of Stock Tortillas")).not.toBeInTheDocument();
+    expect(screen.getByText("First choice out of stock")).toBeInTheDocument();
+    expect(screen.getByText("Not available for pickup")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Estimated total $3.49 for 1 item at Kroger prices (1 not available right now)."
+    );
   });
 });

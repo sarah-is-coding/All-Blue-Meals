@@ -107,7 +107,19 @@ describe("Kroger account hooks", () => {
 
 describe("useKrogerProductMatches", () => {
   const match = (description: string) => ({
-    options: [{ productId: "p", upc: "1", description, brand: "", size: "", regularPrice: 1, salePrice: null }],
+    options: [
+      {
+        productId: "p",
+        upc: "1",
+        description,
+        brand: "",
+        size: "",
+        regularPrice: 1,
+        salePrice: null,
+        stockLevel: null,
+        availableFor: null,
+      },
+    ],
     total: 4,
   });
 
